@@ -46,6 +46,14 @@ function wajibAdmin() {
   return p;
 }
 
+function wajibUtama() {
+  const p = wajibAdmin();
+  if (!p.utama) throw galat('permission-denied');
+  return p;
+}
+/** Pengurus utama boleh mengubah semua; pengurus biasa hanya drafnya sendiri yang belum pernah tayang (dijaga juga oleh firestore.rules). */
+export const bolehUbahPengumuman = (p, saya) => Boolean(saya?.utama || (p.uid === saya?.uid && !p.pernahTayang));
+
 let sudahMulai = false;
 function mulai() {
   if (sudahMulai) return;
@@ -461,7 +469,7 @@ const fbMesin = {
     const ts = (ms) => (ms ? F.Timestamp.fromMillis(ms) : null);
     const b = F.writeBatch(db);
     b.set(F.doc(db, 'pengumuman', id), {
-      ...m, mulai: ts(m.mulai), sampai: ts(m.sampai), oleh: p.oleh || saya.nama || saya.email,
+      ...m, mulai: ts(m.mulai), sampai: ts(m.sampai), uid: p.uid || saya.uid,
       dibuat: p.dibuat ? F.Timestamp.fromMillis(p.dibuat) : F.serverTimestamp(), diubah: F.serverTimestamp(),
     });
     if (typeof gambar === 'string') b.set(F.doc(db, 'pengumumanGambar', id), { data: gambar, diubah: F.serverTimestamp() });
@@ -470,14 +478,14 @@ const fbMesin = {
     return id;
   },
   async urutkanPengumuman(daftarId) {
-    wajibAdmin();
+    wajibUtama();
     const { F, db } = await fb();
     const b = F.writeBatch(db);
     daftarId.forEach((id, i) => b.update(F.doc(db, 'pengumuman', id), { urutan: i + 1, diubah: F.serverTimestamp() }));
     await b.commit();
   },
   async hapusPengumuman(id) {
-    wajibAdmin();
+    wajibUtama();
     const { F, db } = await fb();
     const b = F.writeBatch(db);
     b.delete(F.doc(db, 'pengumumanGambar', id));
@@ -827,17 +835,18 @@ const demoMesin = {
     d.ubahDemo((s) => {
       s.pengumuman ||= {};
       const lama = s.pengumuman[id] || {};
-      s.pengumuman[id] = { ...m, oleh: p.oleh || saya.nama, dibuat: p.dibuat || Date.now(), diubah: Date.now(), gambar: typeof gambar === 'string' ? gambar : gambar === null ? '' : lama.gambar || '' };
+      if (lama.uid && !bolehUbahPengumuman(lama, saya)) throw galat('permission-denied');
+      s.pengumuman[id] = { ...m, uid: lama.uid || saya.uid, dibuat: p.dibuat || Date.now(), diubah: Date.now(), gambar: typeof gambar === 'string' ? gambar : gambar === null ? '' : lama.gambar || '' };
     });
     return id;
   },
   async urutkanPengumuman(daftarId) {
-    wajibAdmin();
+    wajibUtama();
     const d = await demo();
     d.ubahDemo((s) => daftarId.forEach((id, i) => { if (s.pengumuman?.[id]) s.pengumuman[id].urutan = i + 1; }));
   },
   async hapusPengumuman(id) {
-    wajibAdmin();
+    wajibUtama();
     const d = await demo();
     d.ubahDemo((s) => { delete s.pengumuman?.[id]; });
   },
@@ -859,7 +868,7 @@ function potongPengumuman(p, gambar) {
   return {
     judul: String(p.judul || '').trim().slice(0, 120), teks: String(p.teks || '').trim().slice(0, 300),
     label: String(p.label || '').trim().slice(0, 40), tautan: String(p.tautan || '').trim().slice(0, 300),
-    tombol: String(p.tombol || '').trim().slice(0, 40), aktif: Boolean(p.aktif), adaGambar,
+    tombol: String(p.tombol || '').trim().slice(0, 40), aktif: Boolean(p.aktif), pernahTayang: Boolean(p.pernahTayang || p.aktif), adaGambar,
     urutan: Number.isInteger(p.urutan) ? p.urutan : 99, mulai: p.mulai || null, sampai: p.sampai || null,
   };
 }

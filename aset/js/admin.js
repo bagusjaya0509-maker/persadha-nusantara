@@ -1,6 +1,6 @@
 // Panel pengurus: kabar, aduan & aspirasi, anggota, pengguna, sistem.
 import { $, $$, BASE, ASAL, MODE, KONFIG, esc, ikon, roti, denganMemuat, pesanGalat, tanggal, tanggalPendek, tanggalJam, waktuLalu, inisial } from './inti.js';
-import { L, pantauSesi } from './layanan.js';
+import { L, pantauSesi, bolehUbahPengumuman } from './layanan.js';
 import { PROVINSI, KATEGORI_ADUAN, BIDANG, STATUS_LAPORAN, STATUS_ANGGOTA, namaKategori, namaBidang, namaBantuan } from './rujukan.js';
 import { pilStatus, langkahStatus, rincianLaporan, liniTanggapan, lampiranHtml, bukaDataUrl, waIntl } from './laporan-tampil.js';
 import { KATEGORI_KABAR, buatSlug, deltaKeTeks } from './isi.js';
@@ -317,6 +317,7 @@ async function vPengumuman() {
     <p class="petunjuk adm-catatan" style="margin:0 0 20px">${ikon('info')}<span>Pengumuman yang tayang menjadi slaid di bagian paling atas beranda, sesudah slaid sapaan, dan berganti otomatis tiap 2 detik. ${tayang ? `Saat ini <b>${tayang} pengumuman</b> tayang.` : 'Saat ini belum ada pengumuman yang tayang, jadi beranda menampilkan tiga kabar terbaru.'}</span></p>
     ${daftar.length ? `<ol class="papan-adm">${daftar.map((p, i) => {
       const [st, teksSt] = statusPapan(p);
+      const boleh = bolehUbahPengumuman(p, saya);
       return `<li class="papan-adm-baris" data-id="${esc(p.id)}">
         <div class="papan-adm-gambar${p.adaGambar ? '' : ' kosong'}" data-gambar-id="${p.adaGambar ? esc(p.id) : ''}">${p.adaGambar ? '' : ikon('megaphone')}</div>
         <div class="papan-adm-teks">
@@ -325,16 +326,16 @@ async function vPengumuman() {
           <p><span class="status" data-status="${st}">${esc(teksSt)}</span>${p.sampai && st === 'terbit' ? ` <span class="meta-kecil">sampai ${esc(tanggalPendek(p.sampai))}</span>` : ''}</p>
         </div>
         <div class="papan-adm-aksi">
-          <button class="tombol-ikon" type="button" data-naik title="Naikkan urutan" aria-label="Naikkan urutan" ${i === 0 ? 'disabled' : ''}>${ikon('chevron-left')}</button>
-          <button class="tombol-ikon" type="button" data-turun title="Turunkan urutan" aria-label="Turunkan urutan" ${i === daftar.length - 1 ? 'disabled' : ''}>${ikon('chevron-right')}</button>
-          <button class="tombol tombol-garis kecil" type="button" data-sunting>${ikon('pencil')}Sunting</button>
-          ${!p.aktif ? `<button class="tombol tombol-garis kecil" type="button" data-aktif="1">${ikon('eye')}Tayangkan</button>`
+          ${saya.utama ? `<button class="tombol-ikon" type="button" data-naik title="Naikkan urutan" aria-label="Naikkan urutan" ${i === 0 ? 'disabled' : ''}>${ikon('chevron-left')}</button>
+          <button class="tombol-ikon" type="button" data-turun title="Turunkan urutan" aria-label="Turunkan urutan" ${i === daftar.length - 1 ? 'disabled' : ''}>${ikon('chevron-right')}</button>` : ''}
+          ${boleh ? `<button class="tombol tombol-garis kecil" type="button" data-sunting>${ikon('pencil')}Sunting</button>` : ''}
+          ${!p.aktif ? !boleh ? '' : `<button class="tombol tombol-garis kecil" type="button" data-aktif="1">${ikon('eye')}Tayangkan</button>`
             : saya.utama ? `<button class="tombol tombol-garis kecil" type="button" data-aktif="0">${ikon('eye-off')}Turunkan</button>` : ''}
           ${saya.utama ? `<button class="tombol tombol-hapus kecil" type="button" data-hapus>${ikon('x')}Hapus</button>` : ''}
         </div>
       </li>`;
     }).join('')}</ol>` : '<div class="kosong"><h3>Belum ada pengumuman</h3><p>Buat pengumuman untuk jadwal kegiatan, undangan rapat umat, pendaftaran anggota, atau seruan penting. Pengumuman tampil sebagai papan besar di beranda.</p></div>'}
-    ${saya.utama ? '' : `<p class="petunjuk adm-catatan">${ikon('info')}<span>Menurunkan dan menghapus pengumuman yang sudah tayang hanya bisa dilakukan pengurus utama.</span></p>`}`;
+    ${saya.utama ? '' : `<p class="petunjuk adm-catatan">${ikon('info')}<span>Pengumuman yang sudah tayang hanya bisa diubah, diurutkan, diturunkan, atau dihapus oleh pengurus utama. Anda bisa menyunting draf sendiri selama belum ditayangkan.</span></p>`}`;
 
   // muat gambar kecil satu per satu
   for (const el of $$('[data-gambar-id]', isi)) {
@@ -377,7 +378,7 @@ async function formPengumuman(lama, daftar) {
   const p = {
     id: lama?.id || '', judul: lama?.judul || '', teks: lama?.teks || '', label: lama?.label || 'Pengumuman',
     tautan: lama?.tautan || '', tombol: lama?.tombol || '', aktif: lama ? Boolean(lama.aktif) : true,
-    mulai: lama?.mulai || null, sampai: lama?.sampai || null, dibuat: lama?.dibuat || null, oleh: lama?.oleh || '',
+    mulai: lama?.mulai || null, sampai: lama?.sampai || null, dibuat: lama?.dibuat || null, uid: lama?.uid || '', pernahTayang: Boolean(lama?.pernahTayang),
     adaGambar: Boolean(lama?.adaGambar), urutan: lama?.urutan ?? (daftar.length ? Math.max(...daftar.map((x) => x.urutan ?? 0)) + 1 : 1),
   };
   let gambar = lama?.adaGambar ? await L.gambarPengumuman(lama.id).catch(() => '') : '';
@@ -397,7 +398,7 @@ async function formPengumuman(lama, daftar) {
           <div class="medan"><label for="pg-sampai">Tayang sampai</label><input id="pg-sampai" name="sampai" type="datetime-local" value="${p.sampai ? keLokal(p.sampai) : ''}"></div>
         </div>
         <p class="petunjuk papan-form-catatan">Kosongkan tanggal bila pengumuman tayang sampai diturunkan.</p>
-        ${!lama || !lama.aktif || saya.utama ? `<label class="centang"><input type="checkbox" name="aktif" ${p.aktif ? 'checked' : ''}><span>Tayangkan di beranda</span></label>` : ''}
+        ${!lama || !lama.aktif || saya.utama ? `<label class="centang"><input type="checkbox" name="aktif" ${p.aktif ? 'checked' : ''}><span>Tayangkan di beranda${saya.utama ? '' : '<br><small>Periksa dulu pratinjaunya. Sesudah tayang, hanya pengurus utama yang bisa mengubah atau menurunkannya.</small>'}</span></label>` : ''}
       </div>
       <div class="papan-form-samping">
         <p class="medan-label">Foto latar</p>
