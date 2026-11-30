@@ -23,7 +23,7 @@ const S8 = 'opini-ngaben-butuh-ruang-yang-pasti-di-kota-mataram';
 const S9 = 'opini-banjar-harus-lebih-kuat-daripada-narkoba';
 const S10 = 'opini-dana-punia-harus-sampai-ke-dapur-umat';
 // Isi dengan slug yang fotonya sudah ada di aset/img/kabar/<slug>/ (kredit foto wajib di keteranganSampul).
-const ADA_FOTO = new Set([]);
+const ADA_FOTO = new Set([S8, S9, S10]);
 const foto = (slug, berkas) => (ADA_FOTO.has(slug) ? media(slug, berkas) : '');
 const ket = (slug, teks) => (ADA_FOTO.has(slug) ? teks : '');
 
@@ -37,7 +37,7 @@ export const KABAR_OPINI_2 = [
     ringkasan: 'Penelitian di Mataram mencatat pembakaran jenazah yang ditolak dan gamelan ngaben yang diminta berhenti. Persadha Nusantara NTB menawarkan enam langkah, dari kesepakatan kota sampai ngaben massal yang terjadwal.',
     sampul: foto(S8, 'sampul.jpg'),
     sampulKecil: foto(S8, 'sampul-kecil.jpg'),
-    keteranganSampul: ket(S8, ''),
+    keteranganSampul: ket(S8, 'Lembu, wadah pembakaran jenazah, dalam upacara ngaben. Foto ilustrasi, Derry Azwar Rizaldy, via Unsplash.'),
     delta: jadi(
       p('Pada Januari 2022, Jurnal Penelitian Agama Hindu memuat penelitian I Wayan Wirata, akademisi IAHN Gde Pudja Mataram, tentang pelaksanaan ngaben di Kota Mataram. Salah satu catatannya sulit dilupakan. Jenazah sudah dibawa ke kuburan untuk dibakar, lalu seorang oknum kepala sekolah menolak pembakaran itu karena dianggap mengganggu murid. Menurut peneliti, kuburan tersebut sudah ada sebelum sekolahnya berdiri.'),
       p('Penelitian yang sama mencatat tiga hambatan lain. Gamelan angklung diminta berhenti karena dianggap mengganggu salat, padahal jarak ke masjid disebut cukup jauh. Kidung dan wirama lewat pengeras suara dilarang dengan alasan serupa. Di Tanjung Karang, keluarga yang hendak menghanyutkan abu ditolak karena pantainya dipakai menaruh sampan, sehingga upacara berpindah ke Loang Baloq.'),
@@ -102,7 +102,7 @@ export const KABAR_OPINI_2 = [
     ringkasan: 'Mataram mencatat 54 kasus narkotika dalam tujuh bulan, dan kampung di Cakranegara berulang kali digerebek. Persadha Nusantara NTB menawarkan pararem banjar, pintu rehabilitasi yang aman, dan pekerjaan bagi yang pulih.',
     sampul: foto(S9, 'sampul.jpg'),
     sampulKecil: foto(S9, 'sampul-kecil.jpg'),
-    keteranganSampul: ket(S9, ''),
+    keteranganSampul: ket(S9, 'Candi bentar di ujung jalan. Foto ilustrasi, Sheila C, via Unsplash.'),
     delta: jadi(
       p('Pada 10 April 2025, polisi menggerebek sebuah gang di Karang Bagu, Cakranegara, dan mengamankan 41 orang. Hasil tes urine menunjukkan 26 orang positif menggunakan sabu. Beberapa di antara mereka berstatus pelajar. Sebulan sebelumnya, BNN Provinsi NTB menangkap 14 pemuda di kampung yang sama, dan delapan orang dinyatakan positif. Pada November 2025, BNN Kota Mataram datang lagi dan mengamankan 14 orang.'),
       p('Tiga operasi dalam delapan bulan di satu kampung menunjukkan satu hal: penangkapan saja tidak memutus peredaran. Setelah petugas pulang, pembeli datang lagi.'),
@@ -173,7 +173,7 @@ export const KABAR_OPINI_2 = [
     ringkasan: 'Dana punia nasional yang terhimpun tiga tahun baru Rp5,8 miliar, sementara 628.500 warga NTB hidup di bawah garis kemiskinan. Persadha Nusantara NTB menawarkan pengelolaan terbuka dari pura sampai modal usaha umat.',
     sampul: foto(S10, 'sampul.jpg'),
     sampulKecil: foto(S10, 'sampul-kecil.jpg'),
-    keteranganSampul: ket(S10, ''),
+    keteranganSampul: ket(S10, 'Uang sesari di antara sesajen dalam upacara Hindu di Bali. Foto ilustrasi, Eyestetix Studio, via Unsplash.'),
     delta: jadi(
       p('Pada Desember 2025, Badan Dharma Dana Nasional atau BDDN mengadakan evaluasi tiga tahun. Ketuanya, Tri Handoko Seto, menyampaikan angka dengan terus terang: dana punia yang terhimpun selama tiga tahun baru Rp5,8 miliar. Umat Hindu Indonesia berjumlah sekitar 4,8 juta jiwa. Bila dibagi rata, setiap orang hanya menitipkan sekitar Rp400 dalam setahun melalui lembaga itu.'),
       p('Umat Hindu tidak pelit. Setiap piodalan, dana punia mengalir. Setiap ada upacara, banjar bergotong royong. Ketua BDDN sendiri menyebut punia di Bali sangat besar, terutama untuk upacara keagamaan, dan kita di Lombok mengenal kebiasaan yang sama. Yang belum kita miliki adalah saluran yang dipercaya agar sebagian punia itu sampai ke anak yang putus sekolah, pedagang yang kehabisan modal, dan keluarga yang dapurnya tidak mengepul.'),
