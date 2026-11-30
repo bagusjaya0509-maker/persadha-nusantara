@@ -52,6 +52,14 @@ export async function daftarKabar({ batas = 12, setelah = null, kategori = null 
   }
 }
 
+/** Kabar utama (unggulan) terbaru, setua apa pun; null bila tidak ada. */
+export async function kabarUnggulan() {
+  if (MODE !== 'firebase') return (await daftarKabar({ batas: 500 })).find((k) => k.unggulan) || null;
+  const d = await kueriKabar({ ...fb(), batas: 5, unggulan: true });
+  if (d.length) return d.sort((a, b) => b.terbitPada - a.terbitPada)[0];
+  return (await firestoreKosong()) ? awal().find((k) => k.unggulan) || null : null;
+}
+
 /** Satu kabar beserta isinya; null bila tidak ada / belum terbit. */
 export async function ambilKabar(slug) {
   if (!/^[a-z0-9-]{1,90}$/.test(slug)) return null;

@@ -48,12 +48,17 @@ async function minta(url, init, fetchFn) {
 }
 
 /** Daftar kabar terbit, terbaru dulu. setelah = terbitPada (ms) item terakhir halaman sebelumnya. */
-export async function kueriKabar({ projectId, apiKey, batas = 12, setelah = null, kategori = null, fetchFn = fetch }) {
+export async function kueriKabar({ projectId, apiKey, batas = 12, setelah = null, kategori = null, unggulan = false, fetchFn = fetch }) {
   const q = {
     from: [{ collectionId: 'kabar' }],
     orderBy: [{ field: { fieldPath: 'terbitPada' }, direction: 'DESCENDING' }],
     limit: batas,
   };
+  // Saringan unggulan tanpa orderBy supaya tidak butuh indeks gabungan; pemanggil yang mengurutkan.
+  if (unggulan) {
+    q.where = { fieldFilter: { field: { fieldPath: 'unggulan' }, op: 'EQUAL', value: { booleanValue: true } } };
+    delete q.orderBy;
+  }
   if (kategori) q.where = { fieldFilter: { field: { fieldPath: 'kategori' }, op: 'EQUAL', value: { stringValue: kategori } } };
   if (setelah) q.startAt = { values: [{ timestampValue: new Date(setelah).toISOString() }], before: false };
   const j = await minta(`${akar(projectId)}:runQuery?key=${apiKey}`, {

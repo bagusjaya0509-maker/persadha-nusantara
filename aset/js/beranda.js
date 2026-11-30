@@ -1,5 +1,5 @@
 import { $, $$, BASE, MODE, KONFIG, esc, ikon, tanggal } from './inti.js';
-import { daftarKabar, daftarPengumuman, gambarPengumuman } from './publik.js';
+import { daftarKabar, kabarUnggulan, daftarPengumuman, gambarPengumuman } from './publik.js';
 import { utamaKabar, barisKabar, urlKabar } from './kartu.js';
 
 const wadah = $('[data-kabar-portal]');
@@ -89,9 +89,8 @@ async function isiPapan() {
   if (!slaid.length) {
     try {
       // kabar unggulan (mis. pelantikan) lebih dulu, lalu dua kabar/opini terbaru
-      const k = await daftarKabar({ batas: 10 });
-      const iU = k.findIndex((x) => x.unggulan);
-      if (iU > 0) k.unshift(...k.splice(iU, 1));
+      const [utama, terbaru] = await Promise.all([kabarUnggulan().catch(() => null), daftarKabar({ batas: 4 })]);
+      const k = utama ? [utama, ...terbaru.filter((x) => x.id !== utama.id)] : terbaru;
       slaid = k.slice(0, 3).map((x) => ({
         judul: x.judul, teks: x.ringkasan, label: `${x.kategori || 'Kabar'} · ${tanggal(x.terbitPada)}`,
         tautan: urlKabar(x), tombol: x.kategori === 'Opini' ? 'Baca opini' : 'Baca kabar', gambar: x.sampul || x.sampulKecil || '',
