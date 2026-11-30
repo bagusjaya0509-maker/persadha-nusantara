@@ -47,22 +47,39 @@ service cloud.firestore {
     }
 
     // ---------- kabar ----------
+    // Pengurus biasa hanya boleh menerbitkan kabar BARU dan menyunting drafnya sendiri. Kabar yang sudah terbit
+    // hanya bisa diubah, ditarik, dan dihapus pengurus utama (30 Nov 2026: dulu pengurus biasa masih bisa menimpa
+    // kabar siapa pun). Draf menyimpan uid penulisnya; kabar yang ditarik menjadi draf milik pengurus utama,
+    // jadi tidak bisa diterbitkan ulang oleh pengurus biasa.
+    function slugSah(slug) { return slug.matches('^[a-z0-9-]{1,90}$'); }
+    function dokKabar(slug) { return /databases/$(database)/documents/kabar/$(slug); }
+    function dokDraf(slug) { return /databases/$(database)/documents/draf/$(slug); }
+    function drafBebas(slug) { return !exists(dokDraf(slug)) || get(dokDraf(slug)).data.uid == saya(); }
     match /kabar/{slug} {
       allow read: if true;
-      allow create, update: if pengurus() && slug.matches('^[a-z0-9-]{1,90}$');
+      allow create: if pengurus() && slugSah(slug) && (utama() || drafBebas(slug));
+      allow update: if slugSah(slug) && utama();
       allow delete: if utama();
     }
     match /kabarIsi/{slug} {
       allow read: if true;
-      allow create, update: if pengurus() && slug.matches('^[a-z0-9-]{1,90}$');
+      // Isi hanya boleh ditulis bersama kabar barunya dalam batch yang sama.
+      allow create, update: if slugSah(slug) && (utama() || (pengurus() && !exists(dokKabar(slug)) && existsAfter(dokKabar(slug))));
       allow delete: if utama();
     }
     match /draf/{slug} {
-      allow read, write: if pengurus();
+      allow read: if pengurus();
+      allow create: if pengurus() && slugSah(slug)
+        && (utama() || (request.resource.data.uid == saya() && !exists(dokKabar(slug))));
+      allow update: if pengurus() && slugSah(slug)
+        && (utama() || (resource.data.uid == saya() && request.resource.data.uid == saya() && !exists(dokKabar(slug))));
+      // resource == null: menerbitkan kabar baru selalu ikut menghapus drafnya, walau drafnya tidak ada.
+      allow delete: if pengurus() && (resource == null || utama() || resource.data.uid == saya());
     }
 
     // ---------- pengumuman: slaid papan di hero beranda ----------
-    // Siapa saja boleh membaca. Pengurus boleh membuat pengumuman dan menyunting drafnya sendiri yang belum
+    // Publik hanya bisa membaca pengumuman yang aktif (kueri wajib menyaring aktif == true); draf dan yang sudah
+    // diturunkan hanya terbaca pengurus. Pengurus boleh membuat pengumuman dan menyunting drafnya sendiri yang belum
     // pernah tayang. Sesudah tayang, HANYA pengurus utama yang boleh mengubah, mengurutkan, menurunkan,
     // menayangkan lagi, mengganti foto, dan menghapus (30 Nov 2026: dulu pengurus biasa masih bisa menurunkan
     // lewat "tayang sampai" atau mengganti isinya). pernahTayang tidak bisa dibalik ke false.
@@ -75,7 +92,7 @@ service cloud.firestore {
         && (d.mulai == null || d.mulai is timestamp) && (d.sampai == null || d.sampai is timestamp);
     }
     match /pengumuman/{id} {
-      allow read: if true;
+      allow read: if resource.data.aktif == true || pengurus();
       allow create: if pengurus() && id.matches('^[A-Za-z0-9]{6,40}$') && pengumumanSah(request.resource.data)
         && request.resource.data.uid == saya()
         && request.resource.data.pernahTayang == request.resource.data.aktif
@@ -94,7 +111,8 @@ service cloud.firestore {
           ? (get(induk()).data.uid == saya() && get(induk()).data.pernahTayang == false)
           : getAfter(induk()).data.uid == saya();
       }
-      allow read: if true;
+      allow get: if get(induk()).data.aktif == true || pengurus();
+      allow list: if pengurus();
       allow create, update: if (utama() || (pengurus() && drafSaya())) && id.matches('^[A-Za-z0-9]{6,40}$')
         && hanyaKunci(request.resource.data, ['data', 'diubah'])
         && request.resource.data.data is string && request.resource.data.data.size() < 1000000;

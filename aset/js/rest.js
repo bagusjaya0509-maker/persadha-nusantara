@@ -69,10 +69,18 @@ export async function kueriKabar({ projectId, apiKey, batas = 12, setelah = null
   return j.filter((x) => x.document).map((x) => dariDokumen(x.document));
 }
 
-/** Seluruh dokumen satu koleksi kecil (mis. pengumuman), tanpa indeks. */
-export async function daftarDokumen({ projectId, apiKey, koleksi, batas = 30, fetchFn = fetch }) {
-  const j = await minta(`${akar(projectId)}/${koleksi}?key=${apiKey}&pageSize=${batas}`, {}, fetchFn);
-  return (j.documents || []).map(dariDokumen);
+/** Dokumen koleksi kecil yang satu medannya bernilai true (mis. pengumuman aktif), tanpa indeks gabungan. */
+export async function kueriBenar({ projectId, apiKey, koleksi, medan, batas = 30, fetchFn = fetch }) {
+  const j = await minta(`${akar(projectId)}:runQuery?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: koleksi }],
+      where: { fieldFilter: { field: { fieldPath: medan }, op: 'EQUAL', value: { booleanValue: true } } },
+      limit: batas,
+    } }),
+  }, fetchFn);
+  return j.filter((x) => x.document).map((x) => dariDokumen(x.document));
 }
 
 /** Ambil satu dokumen; null bila tidak ada. */

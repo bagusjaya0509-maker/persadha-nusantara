@@ -54,6 +54,9 @@ function wajibUtama() {
 /** Pengurus utama boleh mengubah semua; pengurus biasa hanya drafnya sendiri yang belum pernah tayang (dijaga juga oleh firestore.rules). */
 export const bolehUbahPengumuman = (p, saya) => Boolean(saya?.utama || (p.uid === saya?.uid && !p.pernahTayang));
 
+/** Kabar terbit hanya milik pengurus utama; pengurus biasa hanya drafnya sendiri (dijaga juga oleh firestore.rules). */
+export const bolehUbahKabar = (k, saya) => Boolean(saya?.utama || (!k.terbit && k.uid && k.uid === saya?.uid));
+
 let sudahMulai = false;
 function mulai() {
   if (sudahMulai) return;
@@ -413,9 +416,9 @@ const fbMesin = {
     return a.exists() || b.exists();
   },
   async simpanDraf(k) {
-    wajibAdmin();
+    const saya = wajibAdmin();
     const { F, db } = await fb();
-    await F.setDoc(F.doc(db, 'draf', k.slug), { ...potongKabar(k), terbitPada: k.terbitPada ? F.Timestamp.fromMillis(k.terbitPada) : null, diubah: F.serverTimestamp() });
+    await F.setDoc(F.doc(db, 'draf', k.slug), { ...potongKabar(k), uid: k.uid || saya.uid, terbitPada: k.terbitPada ? F.Timestamp.fromMillis(k.terbitPada) : null, diubah: F.serverTimestamp() });
   },
   async terbitkan(k) {
     wajibAdmin();
@@ -431,17 +434,17 @@ const fbMesin = {
     await b.commit();
   },
   async tarikKabar(slug) {
-    wajibAdmin();
+    const saya = wajibUtama();
     const k = await this.ambilKabarEdit(slug);
     const { F, db } = await fb();
     const b = F.writeBatch(db);
-    b.set(F.doc(db, 'draf', slug), { ...potongKabar(k), terbitPada: k.terbitPada ? F.Timestamp.fromMillis(k.terbitPada) : null, diubah: F.serverTimestamp() });
+    b.set(F.doc(db, 'draf', slug), { ...potongKabar(k), uid: saya.uid, terbitPada: k.terbitPada ? F.Timestamp.fromMillis(k.terbitPada) : null, diubah: F.serverTimestamp() });
     b.delete(F.doc(db, 'kabar', slug));
     b.delete(F.doc(db, 'kabarIsi', slug));
     await b.commit();
   },
   async hapusKabar(slug) {
-    wajibAdmin();
+    wajibUtama();
     const { F, db } = await fb();
     const b = F.writeBatch(db);
     ['kabar', 'kabarIsi', 'draf'].forEach((c) => b.delete(F.doc(db, c, slug)));
@@ -789,13 +792,17 @@ const demoMesin = {
     return Boolean(s.kabar[slug] || s.draf[slug]);
   },
   async simpanDraf(k) {
-    wajibAdmin();
+    const saya = wajibAdmin();
     const d = await demo();
-    d.ubahDemo((s) => (s.draf[k.slug] = { ...potongKabar(k), terbitPada: k.terbitPada || null, diubah: Date.now() }));
+    const s0 = d.bacaDemo();
+    if (!saya.utama && (s0.kabar[k.slug] || (s0.draf[k.slug] && s0.draf[k.slug].uid !== saya.uid))) throw galat('permission-denied');
+    d.ubahDemo((s) => (s.draf[k.slug] = { ...potongKabar(k), uid: k.uid || saya.uid, terbitPada: k.terbitPada || null, diubah: Date.now() }));
   },
   async terbitkan(k) {
-    wajibAdmin();
+    const saya = wajibAdmin();
     const d = await demo();
+    const s0 = d.bacaDemo();
+    if (!saya.utama && (s0.kabar[k.slug] || (s0.draf[k.slug] && s0.draf[k.slug].uid !== saya.uid))) throw galat('permission-denied');
     const m = potongKabar(k);
     d.ubahDemo((s) => {
       s.kabar[k.slug] = { slug: k.slug, judul: m.judul, kategori: m.kategori, ringkasan: m.ringkasan, penulis: m.penulis, sampulKecil: m.sampulKecil, unggulan: m.unggulan, terbitPada: k.terbitPada || Date.now(), diubah: Date.now() };
@@ -804,16 +811,16 @@ const demoMesin = {
     });
   },
   async tarikKabar(slug) {
-    wajibAdmin();
+    const saya = wajibUtama();
     const k = await this.ambilKabarEdit(slug);
     D.ubahDemo((s) => {
-      s.draf[slug] = { ...potongKabar(k), terbitPada: k.terbitPada || null, diubah: Date.now() };
+      s.draf[slug] = { ...potongKabar(k), uid: saya.uid, terbitPada: k.terbitPada || null, diubah: Date.now() };
       delete s.kabar[slug];
       delete s.kabarIsi[slug];
     });
   },
   async hapusKabar(slug) {
-    wajibAdmin();
+    wajibUtama();
     const d = await demo();
     d.ubahDemo((s) => { delete s.kabar[slug]; delete s.kabarIsi[slug]; delete s.draf[slug]; });
   },

@@ -1,6 +1,6 @@
 // Panel pengurus: kabar, aduan & aspirasi, anggota, pengguna, sistem.
 import { $, $$, BASE, ASAL, MODE, KONFIG, esc, ikon, roti, denganMemuat, pesanGalat, tanggal, tanggalPendek, tanggalJam, waktuLalu, inisial } from './inti.js';
-import { L, pantauSesi, bolehUbahPengumuman } from './layanan.js';
+import { L, pantauSesi, bolehUbahPengumuman, bolehUbahKabar } from './layanan.js';
 import { PROVINSI, KATEGORI_ADUAN, BIDANG, STATUS_LAPORAN, STATUS_ANGGOTA, namaKategori, namaBidang, namaBantuan } from './rujukan.js';
 import { pilStatus, langkahStatus, rincianLaporan, liniTanggapan, lampiranHtml, bukaDataUrl, waIntl } from './laporan-tampil.js';
 import { KATEGORI_KABAR, buatSlug, deltaKeTeks } from './isi.js';
@@ -266,14 +266,15 @@ async function vKabar() {
     ${daftar.length ? `<div class="tabel-wadah"><table class="tabel adm-tabel">
       <thead><tr><th>Judul</th><th>Kategori</th><th>Status</th><th>Tanggal terbit</th><th>Diubah</th><th><span class="sr-only">Aksi</span></th></tr></thead>
       <tbody>${daftar.map((k) => `<tr>
-        <td><a class="adm-tautan-judul" href="#kabar/edit/${esc(k.slug)}">${esc(k.judul || '(tanpa judul)')}</a><small class="kode">/kabar/${esc(k.slug)}/</small></td>
+        <td>${bolehUbahKabar(k, saya) ? `<a class="adm-tautan-judul" href="#kabar/edit/${esc(k.slug)}">${esc(k.judul || '(tanpa judul)')}</a>` : `<span class="adm-tautan-judul">${esc(k.judul || '(tanpa judul)')}</span>`}<small class="kode">/kabar/${esc(k.slug)}/</small></td>
         <td>${esc(k.kategori || '-')}</td>
         <td>${k.terbit ? PIL_TERBIT : ''}${k.terbit && k.adaDraf ? ' <span class="status" data-status="draf">Ada draf perubahan</span>' : ''}${!k.terbit ? '<span class="status" data-status="draf">Draf</span>' : ''}</td>
         <td>${esc(tanggalPendek(k.terbitPada))}</td>
         <td>${esc(waktuLalu(k.diubah))}</td>
-        <td class="adm-aksi-sel"><a class="tombol tombol-garis kecil" href="#kabar/edit/${esc(k.slug)}">${ikon('pencil')}Sunting</a>${k.terbit ? `<a class="tombol-ikon" href="${BASE}kabar/${esc(k.slug)}/" target="_blank" rel="noopener" title="Lihat di situs">${ikon('external-link')}</a>` : ''}</td>
+        <td class="adm-aksi-sel">${bolehUbahKabar(k, saya) ? `<a class="tombol tombol-garis kecil" href="#kabar/edit/${esc(k.slug)}">${ikon('pencil')}Sunting</a>` : ''}${k.terbit ? `<a class="tombol-ikon" href="${BASE}kabar/${esc(k.slug)}/" target="_blank" rel="noopener" title="Lihat di situs">${ikon('external-link')}</a>` : ''}</td>
       </tr>`).join('')}</tbody></table></div>` : '<div class="kosong"><h3>Belum ada kabar</h3><p>Tulis kabar pertama tentang kegiatan organisasi. Foto sampul dan gambar di dalam kabar otomatis diperkecil.</p></div>'}
-    <p class="petunjuk adm-catatan">${ikon('info')} Kabar yang diterbitkan langsung muncul di beranda. Halaman statisnya (untuk pratinjau tautan WhatsApp/Facebook dan Google) dibangun ulang otomatis paling lambat satu jam kemudian.</p>`;
+    <p class="petunjuk adm-catatan">${ikon('info')} Kabar yang diterbitkan langsung muncul di beranda. Halaman statisnya (untuk pratinjau tautan WhatsApp/Facebook dan Google) dibangun ulang otomatis paling lambat satu jam kemudian.</p>
+    ${saya.utama ? '' : `<p class="petunjuk adm-catatan">${ikon('info')}<span>Anda bisa menulis, menyimpan, dan menerbitkan kabar sendiri. Kabar yang sudah terbit dan draf pengurus lain hanya bisa diubah pengurus utama.</span></p>`}`;
   $('[data-lihat-awal]')?.addEventListener('click', () => {
     bukaModal('Kabar awal', awalBelum.map((k) => `<article class="baca" style="padding:0 0 28px;border-bottom:1px solid var(--garis);margin-bottom:28px">${susunArtikel({ kabar: k, isi: { delta: k.delta }, base: BASE })}</article>`).join(''), '', 820);
   });
@@ -483,11 +484,17 @@ const rapikanKategori = (t) => {
 async function vEditor(slug) {
   const [lama, semuaKabar] = await Promise.all([slug ? L.ambilKabarEdit(slug) : null, L.semuaKabarAdmin().catch(() => [])]);
   if (slug && !lama) { isi.innerHTML = `<div class="kosong"><h3>Kabar tidak ditemukan</h3><p><a href="#kabar">Kembali ke daftar kabar</a></p></div>`; return; }
+  if (lama && !bolehUbahKabar(lama, saya)) {
+    setJudul('Kabar');
+    aksi.innerHTML = `<a class="tombol tombol-garis kecil" href="#kabar">${ikon('arrow-left')}Daftar kabar</a>`;
+    isi.innerHTML = `<div class="kosong"><h3>Kabar ini hanya bisa diubah pengurus utama</h3><p>${lama.terbit ? `Kabar sudah terbit. <a href="${BASE}kabar/${esc(slug)}/" target="_blank" rel="noopener">Lihat di situs</a>. ` : 'Draf ini ditulis pengurus lain. '}Bila ada yang perlu dibetulkan, sampaikan kepada pengurus utama.</p></div>`;
+    return;
+  }
   setJudul(lama ? 'Sunting kabar' : 'Tulis kabar');
   const k = {
     slug: lama?.slug || '', judul: lama?.judul || '', kategori: lama?.kategori || 'Kegiatan', ringkasan: lama?.ringkasan || '',
     penulis: lama?.penulis || saya.nama, unggulan: Boolean(lama?.unggulan), sampul: lama?.sampul || '', sampulKecil: lama?.sampulKecil || '',
-    keteranganSampul: lama?.keteranganSampul || '', delta: lama?.delta || '[]', terbitPada: lama?.terbitPada || Date.now(), terbit: Boolean(lama?.terbit),
+    keteranganSampul: lama?.keteranganSampul || '', delta: lama?.delta || '[]', terbitPada: lama?.terbitPada || Date.now(), terbit: Boolean(lama?.terbit), uid: lama?.uid || '',
   };
   const daftarKategori = [...new Set([...KATEGORI_KABAR, ...semuaKabar.map((x) => x.kategori).filter(Boolean), k.kategori])];
   let slugTerkunci = Boolean(lama);
@@ -509,6 +516,7 @@ async function vEditor(slug) {
             <button class="tombol tombol-garis lebar" type="button" data-draf>${ikon('bookmark')}Simpan sebagai draf</button>
             <button class="tombol tombol-garis lebar" type="button" data-pratinjau>${ikon('eye')}Pratinjau</button>
           </div>
+          ${saya.utama ? '' : `<p class="petunjuk">Periksa pratinjaunya dulu. Sesudah terbit, hanya pengurus utama yang bisa mengubah atau menurunkannya.</p>`}
           <p class="editor-ukuran" data-ukuran></p>
         </section>
         <section class="adm-kartu medan-kecil">
@@ -680,7 +688,8 @@ async function vEditor(slug) {
       await L.terbitkan(d);
       sesudahSimpan(d, true);
       roti('Kabar terbit dan sudah tampil di situs.', 'berhasil');
-      vEditor(d.slug);
+      if (saya.utama) vEditor(d.slug);
+      else location.hash = 'kabar'; // kabar terbit tidak bisa disunting lagi oleh pengurus biasa
     } catch (err) { roti(pesanGalat(err), 'galat'); }
   }));
   $('[data-pratinjau]').addEventListener('click', () => {

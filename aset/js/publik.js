@@ -1,7 +1,7 @@
 // Bacaan publik (kabar). Mode firebase memakai REST supaya ringan;
 // mode demo membaca localStorage.
 import { KONFIG, MODE } from './inti.js';
-import { kueriKabar, ambilDokumen, daftarDokumen } from './rest.js';
+import { kueriKabar, ambilDokumen, kueriBenar } from './rest.js';
 import { KABAR_AWAL } from './kabar-awal.js';
 
 // Sebelum Firebase disambungkan, situs yang tayang tetap menampilkan tiga
@@ -94,7 +94,8 @@ export async function daftarPengumuman() {
     return Object.entries(bacaDemo().pengumuman || {}).map(([id, p]) => ({ id, ...p })).filter((p) => berlaku(p)).sort(urutPengumuman);
   }
   if (MODE !== 'firebase') return [];
-  const semua = await daftarDokumen({ ...fb(), koleksi: 'pengumuman', batas: 40 });
+  // Saringan aktif wajib: aturan Firestore menolak kueri publik tanpa saringan ini.
+  const semua = await kueriBenar({ ...fb(), koleksi: 'pengumuman', medan: 'aktif', batas: 100 });
   return semua.filter((p) => berlaku(p)).sort(urutPengumuman).slice(0, 8);
 }
 
