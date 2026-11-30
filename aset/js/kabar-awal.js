@@ -3,6 +3,7 @@
 // AHU-0002242.AH.01.08.TAHUN 2025 (pengurus DPP). Mode demo memakainya sebagai
 // isi awal; di panel pengurus ada tombol untuk menerbitkannya ke Firebase.
 import { KABAR_OPINI } from './kabar-opini.js';
+import { KABAR_OPINI_2 } from './kabar-opini-2.js';
 
 const p = (teks, a) => [{ insert: teks, ...(a ? { attributes: a } : {}) }, { insert: '\n' }];
 const h2 = (teks) => [{ insert: teks }, { insert: '\n', attributes: { header: 2 } }];
@@ -141,5 +142,6 @@ export const KABAR_AWAL = [
       pp('Rincian dokumen legal organisasi dapat dilihat di ', tautan('halaman Tentang', `${BASE_AWAL}tentang/#legalitas`), '.'),
     ),
   },
+  ...KABAR_OPINI_2,
   ...KABAR_OPINI,
 ];
