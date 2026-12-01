@@ -84,9 +84,9 @@ export async function kueriBenar({ projectId, apiKey, koleksi, medan, batas = 30
 }
 
 /** Ambil satu dokumen; null bila tidak ada. */
-export async function ambilDokumen({ projectId, apiKey, jalur, fetchFn = fetch }) {
+export async function ambilDokumen({ projectId, apiKey, jalur, medan = [], fetchFn = fetch }) {
   try {
-    const j = await minta(`${akar(projectId)}/${jalur}?key=${apiKey}`, {}, fetchFn);
+    const j = await minta(`${akar(projectId)}/${jalur}?key=${apiKey}${medan.map((m) => `&mask.fieldPaths=${m}`).join('')}`, {}, fetchFn);
     return dariDokumen(j);
   } catch (e) {
     if (e.status === 'NOT_FOUND' || e.status === 404) return null;

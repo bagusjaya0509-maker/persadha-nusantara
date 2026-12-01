@@ -60,6 +60,13 @@ export async function kabarUnggulan() {
   return (await firestoreKosong()) ? awal().find((k) => k.unggulan) || null : null;
 }
 
+/** Foto sampul ukuran penuh satu kabar (daftar kabar hanya membawa yang kecil). */
+export async function sampulKabar(slug) {
+  if (MODE === 'demo') return (await import('./demo.js')).bacaDemo().kabarIsi[slug]?.sampul || '';
+  if (MODE !== 'firebase') return KABAR_AWAL.find((k) => k.slug === slug)?.sampul || '';
+  return (await ambilDokumen({ ...fb(), jalur: `kabarIsi/${slug}`, medan: ['sampul'] }))?.sampul || '';
+}
+
 /** Satu kabar beserta isinya; null bila tidak ada / belum terbit. */
 export async function ambilKabar(slug) {
   if (!/^[a-z0-9-]{1,90}$/.test(slug)) return null;

@@ -1,5 +1,5 @@
 import { $, $$, BASE, MODE, KONFIG, esc, ikon, tanggal } from './inti.js';
-import { daftarKabar, kabarUnggulan, daftarPengumuman, gambarPengumuman } from './publik.js';
+import { daftarKabar, kabarUnggulan, sampulKabar, daftarPengumuman, gambarPengumuman } from './publik.js';
 import { utamaKabar, barisKabar, urlKabar } from './kartu.js';
 
 const wadah = $('[data-kabar-portal]');
@@ -66,7 +66,7 @@ function baliho(s, i) {
   const foto = s.gambar || s.idGambar;
   return `<div class="papan-slaid slaid-papan" role="group" aria-roledescription="slide" aria-label="${esc(s.judul)}" data-judul-slaid="${esc(s.judul)}" inert aria-hidden="true">
     <${tag} class="baliho${foto ? '' : ' tanpa-foto'}"${s.tautan ? ` href="${esc(s.tautan)}"${luar}` : ''}>
-      ${foto ? `<figure class="baliho-foto"><img alt="" decoding="async"${s.gambar ? ` data-src="${esc(s.gambar)}"` : ''} data-id-gambar="${esc(s.idGambar || '')}"></figure>` : ''}
+      ${foto ? `<figure class="baliho-foto"><img alt="" decoding="async"${s.gambar ? ` data-src="${esc(s.gambar)}"` : ''} data-id-gambar="${esc(s.idGambar || '')}" data-slug-foto="${esc(s.slugFoto || '')}"></figure>` : ''}
       <div class="baliho-isi"><div class="baliho-kotak">
         ${s.label ? `<p class="baliho-label">${esc(s.label)}</p>` : ''}
         <h2>${esc(s.judul)}</h2>
@@ -94,6 +94,7 @@ async function isiPapan() {
       slaid = k.slice(0, 3).map((x) => ({
         judul: x.judul, teks: x.ringkasan, label: `${x.kategori || 'Kabar'} · ${tanggal(x.terbitPada)}`,
         tautan: urlKabar(x), tombol: x.kategori === 'Opini' ? 'Baca opini' : 'Baca kabar', gambar: x.sampul || x.sampulKecil || '',
+        slugFoto: !x.sampul && x.sampulKecil ? x.id : '',
       }));
     } catch (e) { console.warn(e); }
   }
@@ -117,7 +118,18 @@ function jalankanPapan() {
   const muatGambar = async (el) => {
     const img = $('img:not([src])', el);
     if (!img) return;
-    if (img.dataset.src) { img.src = img.dataset.src; return; }
+    if (img.dataset.src) {
+      img.src = img.dataset.src;
+      // Daftar kabar hanya membawa foto kecil; ganti dengan ukuran penuh begitu siap supaya papan tidak buram.
+      if (img.dataset.slugFoto) {
+        try {
+          const besar = new Image();
+          besar.src = await sampulKabar(img.dataset.slugFoto);
+          if (besar.getAttribute('src')) { await besar.decode(); img.src = besar.src; }
+        } catch {}
+      }
+      return;
+    }
     if (!img.dataset.idGambar) return;
     try {
       const d = await gambarPengumuman(img.dataset.idGambar);
