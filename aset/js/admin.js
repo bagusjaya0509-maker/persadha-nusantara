@@ -549,7 +549,7 @@ async function vEditor(slug) {
     placeholder: 'Tulis isi kabar di sini. Pakai tombol gambar untuk menyisipkan foto kegiatan.',
     modules: {
       toolbar: {
-        container: [[{ header: [2, 3, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['blockquote', 'link', 'image'], ['clean']],
+        container: [[{ header: [2, 3, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['blockquote', 'link', 'image', 'video'], ['clean']],
         handlers: {
           image() {
             const input = document.createElement('input');
@@ -573,7 +573,7 @@ async function vEditor(slug) {
   });
   try { q.setContents(JSON.parse(k.delta || '[]')); } catch { q.setContents([]); }
   // label bahasa Indonesia untuk tombol editor
-  const label = { 'ql-bold': 'Tebal', 'ql-italic': 'Miring', 'ql-underline': 'Garis bawah', 'ql-blockquote': 'Kutipan', 'ql-link': 'Tautan', 'ql-image': 'Sisipkan gambar', 'ql-clean': 'Hapus format' };
+  const label = { 'ql-bold': 'Tebal', 'ql-italic': 'Miring', 'ql-underline': 'Garis bawah', 'ql-blockquote': 'Kutipan', 'ql-link': 'Tautan', 'ql-image': 'Sisipkan gambar', 'ql-video': 'Sisipkan video YouTube', 'ql-clean': 'Hapus format' };
   $$('.ql-toolbar button').forEach((b) => {
     const kls = [...b.classList].find((c) => label[c]);
     if (kls) b.setAttribute('aria-label', label[kls]), b.title = label[kls];

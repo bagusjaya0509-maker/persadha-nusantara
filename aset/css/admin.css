@@ -195,3 +195,5 @@ a.ubin:hover { border-color: var(--tinta-2); color: var(--tinta); }
   .papan-form { grid-template-columns: 1fr; }
   .papan-form .baris-medan { grid-template-columns: 1fr; gap: 16px; }
 }
+
+.editor-quill .ql-editor .ql-video { display: block; width: 100%; max-width: 640px; aspect-ratio: 16 / 9; height: auto; margin: 12px 0; border: 0; }

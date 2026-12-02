@@ -21,6 +21,20 @@ function gambarAman(src) {
   return '';
 }
 
+// Video hanya dari YouTube. Nilai embed Quill boleh berupa tautan embed/watch/shorts/youtu.be;
+// "?vertikal=1" atau tautan /shorts/ menandai video tegak (9:16).
+export function videoAman(url) {
+  const u = String(url || '').trim();
+  const m = u.match(/^(?:https?:)?\/\/(?:www\.|m\.)?(?:youtube(?:-nocookie)?\.com\/(?:embed\/|shorts\/|live\/|watch\?(?:[^#]*&)?v=)|youtu\.be\/)([\w-]{11})/i);
+  if (!m) return null;
+  return { id: m[1], tegak: /\/shorts\/|[?&]vertikal=1\b/i.test(u) };
+}
+
+function htmlVideo(v) {
+  const src = `https://www.youtube-nocookie.com/embed/${v.id}?rel=0`;
+  return `<figure class="video${v.tegak ? ' video-tegak' : ''}"><iframe src="${src}" title="Video YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></figure>`;
+}
+
 function inline(teks, a = {}) {
   let h = esc(teks);
   if (a.bold) h = `<strong>${h}</strong>`;
@@ -59,6 +73,11 @@ export function deltaKeBaris(delta) {
       });
     } else if (op.insert && typeof op.insert === 'object' && op.insert.image) {
       isi.push({ gambar: op.insert.image, a: op.attributes || {} });
+    } else if (op.insert && typeof op.insert === 'object' && op.insert.video) {
+      // Video Quill adalah blok sendiri: tutup baris berjalan, lalu jadikan satu baris utuh.
+      if (isi.length) baris.push({ isi, blok: {} });
+      isi = [];
+      baris.push({ isi: [{ video: op.insert.video }], blok: {} });
     }
   }
   if (isi.length) baris.push({ isi, blok: {} });
@@ -85,6 +104,13 @@ export function deltaKeHtml(delta, opsi = {}) {
   };
 
   for (const b of baris) {
+    if (b.isi.length === 1 && b.isi[0].video) {
+      const v = videoAman(b.isi[0].video);
+      tutupDaftar();
+      tutupKutipan();
+      if (v) keluar.push(htmlVideo(v));
+      continue;
+    }
     const hanyaGambar = b.isi.length === 1 && b.isi[0].gambar;
     const html = b.isi
       .map((s) => {
