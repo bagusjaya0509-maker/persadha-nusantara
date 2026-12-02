@@ -297,7 +297,7 @@ a.baliho:focus-visible { outline: 3px solid var(--prada); outline-offset: -6px; 
 .kabar-portal { display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: start; }
 .kabar-utama { display: block; text-decoration: none; color: var(--tinta); }
 .kabar-utama:hover { color: var(--tinta); }
-.kabar-utama .sampul { aspect-ratio: 16 / 10; border-radius: var(--radius); }
+.kabar-utama .sampul { aspect-ratio: 16 / 9; border-radius: var(--radius); }
 .kabar-utama h3 { font-size: clamp(1.5rem, 2.6vw, 2.15rem); margin: 18px 0 10px; line-height: 1.15; }
 .kabar-utama:hover h3 { color: var(--bata); }
 .kabar-utama p { color: var(--tinta-2); margin-bottom: 12px; }
@@ -327,7 +327,7 @@ a:hover .sampul img { transform: scale(1.03); }
 .kisi-kabar { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 40px 28px; }
 .kartu-kabar { display: flex; flex-direction: column; text-decoration: none; color: var(--tinta); }
 .kartu-kabar:hover { color: var(--tinta); }
-.kartu-kabar .sampul { aspect-ratio: 16 / 10; border-radius: var(--radius); margin-bottom: 16px; }
+.kartu-kabar .sampul { aspect-ratio: 16 / 9; border-radius: var(--radius); margin-bottom: 16px; }
 .kartu-kabar h3 { font-size: 1.3rem; line-height: 1.22; margin: 6px 0 8px; }
 .kartu-kabar:hover h3 { color: var(--bata); }
 .kartu-kabar p { color: var(--tinta-2); font-size: 0.97rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 10px; }
