@@ -27,12 +27,20 @@ export function videoAman(url) {
   const u = String(url || '').trim();
   const m = u.match(/^(?:https?:)?\/\/(?:www\.|m\.)?(?:youtube(?:-nocookie)?\.com\/(?:embed\/|shorts\/|live\/|watch\?(?:[^#]*&)?v=)|youtu\.be\/)([\w-]{11})/i);
   if (!m) return null;
-  return { id: m[1], tegak: /\/shorts\/|[?&]vertikal=1\b/i.test(u) };
+  // "&sampul=/aset/img/..." = gambar sampul sendiri yang tampil sebelum video diputar (menggantikan thumbnail YouTube).
+  let sampul = '';
+  try { sampul = decodeURIComponent((u.match(/[?&]sampul=([^&#]+)/) || [])[1] || ''); } catch { sampul = ''; }
+  if (!/^\/[\w\-./]+\.(jpe?g|png|webp)$/i.test(sampul) || sampul.includes('..')) sampul = '';
+  return { id: m[1], tegak: /\/shorts\/|[?&]vertikal=1\b/i.test(u), sampul };
 }
 
 function htmlVideo(v) {
   const src = `https://www.youtube-nocookie.com/embed/${v.id}?rel=0`;
-  return `<figure class="video${v.tegak ? ' video-tegak' : ''}"><iframe src="${src}" title="Video YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></figure>`;
+  // Dengan sampul sendiri: iframe berisi gambar + tombol putar; klik membuka pemutar YouTube di iframe yang sama.
+  const srcdoc = v.sampul
+    ? ` srcdoc="${esc(`<style>*{margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#000}a{position:absolute;inset:0}img{width:100%;height:100%;object-fit:cover;display:block}b{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:rgba(143,29,33,.92);box-shadow:0 4px 18px rgba(0,0,0,.5)}b:after{content:"";position:absolute;left:27px;top:21px;border-style:solid;border-width:13px 0 13px 21px;border-color:transparent transparent transparent #fff}a:hover b{background:#b3262c}</style><a href="${src}&amp;autoplay=1" aria-label="Putar video"><img src="${v.sampul}" alt=""><b></b></a>`)}"`
+    : '';
+  return `<figure class="video${v.tegak ? ' video-tegak' : ''}"><iframe src="${src}"${srcdoc} title="Video YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></figure>`;
 }
 
 function inline(teks, a = {}) {
