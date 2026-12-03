@@ -155,6 +155,19 @@ service cloud.firestore {
         && request.resource.data.get('pengunjung', 0) - resource.data.get('pengunjung', 0) in [0, 1];
       allow delete: if false;
     }
+    // ---------- buku agenda surat masuk & keluar: hanya pengurus ----------
+    function suratSah(d) {
+      return hanyaKunci(d, ['jenis', 'nomor', 'perihal', 'pihak', 'sifat', 'lampiran', 'ringkasan', 'tindakLanjut', 'tautan', 'status', 'tanggal', 'diterima', 'uid', 'dibuat', 'diubah'])
+        && d.jenis in ['masuk', 'keluar'] && teksWajib(d.perihal, 1, 300) && teks(d.nomor, 120) && teks(d.pihak, 200)
+        && d.sifat in ['Biasa', 'Penting', 'Segera', 'Rahasia'] && teks(d.lampiran, 60) && teks(d.ringkasan, 2000)
+        && teks(d.tindakLanjut, 1000) && teks(d.tautan, 500) && d.status in ['baru', 'diproses', 'selesai']
+        && d.tanggal is timestamp && (d.diterima == null || d.diterima is timestamp);
+    }
+    match /surat/{id} {
+      allow read: if pengurus();
+      allow create, update: if pengurus() && suratSah(request.resource.data);
+      allow delete: if utama();
+    }
     match /halamanDilihat/{id} {
       allow read: if pengurus();
       allow create: if id.matches('^[a-z0-9-]{1,120}$')

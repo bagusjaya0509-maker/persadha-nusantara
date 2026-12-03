@@ -372,10 +372,12 @@ const fbMesin = {
     wajibAdmin();
     const { F, db } = await fb();
     const [h, p] = await Promise.all([
-      F.getDocs(F.query(F.collection(db, 'kunjungan'), F.orderBy(F.documentId(), 'desc'), F.limit(60))),
+      F.getDocs(F.collection(db, 'kunjungan')),
       F.getDocs(F.query(F.collection(db, 'halamanDilihat'), F.orderBy('tayang', 'desc'), F.limit(10))),
     ]);
-    return { harian: h.docs.map((d) => ({ hari: d.id, ...d.data() })), halaman: p.docs.map((d) => d.data()) };
+    // Disortir di peramban: urut documentId menurun butuh indeks khusus yang belum dibuat.
+    const harian = h.docs.map((d) => ({ hari: d.id, ...d.data() })).sort((a, b) => b.hari.localeCompare(a.hari)).slice(0, 60);
+    return { harian, halaman: p.docs.map((d) => d.data()) };
   },
   async daftarUndangan() {
     wajibAdmin();
@@ -494,6 +496,30 @@ const fbMesin = {
     b.delete(F.doc(db, 'pengumumanGambar', id));
     b.delete(F.doc(db, 'pengumuman', id));
     await b.commit();
+  },
+
+  // ---- buku agenda surat masuk & keluar (hanya pengurus) ----
+  async semuaSurat() {
+    wajibAdmin();
+    const { F, db } = await fb();
+    const s = await F.getDocs(F.collection(db, 'surat'));
+    return s.docs.map(rapikan);
+  },
+  async simpanSurat(x) {
+    const saya = wajibAdmin();
+    const { F, db } = await fb();
+    const id = x.id || F.doc(F.collection(db, 'surat')).id;
+    const m = potongSurat(x);
+    await F.setDoc(F.doc(db, 'surat', id), {
+      ...m, tanggal: F.Timestamp.fromMillis(m.tanggal), diterima: m.diterima ? F.Timestamp.fromMillis(m.diterima) : null,
+      uid: x.uid || saya.uid, dibuat: x.dibuat ? F.Timestamp.fromMillis(x.dibuat) : F.serverTimestamp(), diubah: F.serverTimestamp(),
+    });
+    return id;
+  },
+  async hapusSurat(id) {
+    wajibUtama();
+    const { F, db } = await fb();
+    await F.deleteDoc(F.doc(db, 'surat', id));
   },
 };
 
@@ -857,6 +883,23 @@ const demoMesin = {
     const d = await demo();
     d.ubahDemo((s) => { delete s.pengumuman?.[id]; });
   },
+  async semuaSurat() {
+    wajibAdmin();
+    const d = await demo();
+    return Object.entries(d.bacaDemo().surat || {}).map(([id, x]) => ({ id, ...x }));
+  },
+  async simpanSurat(x) {
+    const saya = wajibAdmin();
+    const d = await demo();
+    const id = x.id || d.idAcak(20);
+    d.ubahDemo((s) => { s.surat ||= {}; s.surat[id] = { ...potongSurat(x), uid: x.uid || saya.uid, dibuat: x.dibuat || Date.now(), diubah: Date.now() }; });
+    return id;
+  },
+  async hapusSurat(id) {
+    wajibUtama();
+    const d = await demo();
+    d.ubahDemo((s) => { delete s.surat?.[id]; });
+  },
 };
 
 // ======================================================================
@@ -867,6 +910,20 @@ function potongKabar(k) {
     slug: k.slug, judul: k.judul || '', kategori: k.kategori || 'Kegiatan', ringkasan: k.ringkasan || '', penulis: k.penulis || '',
     unggulan: Boolean(k.unggulan), sampul: k.sampul || '', sampulKecil: k.sampulKecil || '', keteranganSampul: k.keteranganSampul || '',
     delta: typeof k.delta === 'string' ? k.delta : JSON.stringify(k.delta || []),
+  };
+}
+// Bentuk baku dokumen surat (dijaga juga oleh firestore.rules).
+export const SIFAT_SURAT = ['Biasa', 'Penting', 'Segera', 'Rahasia'];
+export const STATUS_SURAT = { baru: 'Baru', diproses: 'Diproses', selesai: 'Selesai' };
+function potongSurat(x) {
+  const t = (v, n) => String(v || '').trim().slice(0, n);
+  return {
+    jenis: x.jenis === 'keluar' ? 'keluar' : 'masuk',
+    nomor: t(x.nomor, 120), perihal: t(x.perihal, 300), pihak: t(x.pihak, 200),
+    sifat: SIFAT_SURAT.includes(x.sifat) ? x.sifat : 'Biasa', lampiran: t(x.lampiran, 60),
+    ringkasan: t(x.ringkasan, 2000), tindakLanjut: t(x.tindakLanjut, 1000), tautan: t(x.tautan, 500),
+    status: STATUS_SURAT[x.status] ? x.status : 'baru',
+    tanggal: Number(x.tanggal) || Date.now(), diterima: Number(x.diterima) || null,
   };
 }
 // Bentuk baku dokumen pengumuman (dijaga juga oleh firestore.rules).

@@ -1,6 +1,6 @@
 // Panel pengurus: kabar, aduan & aspirasi, anggota, pengguna, sistem.
 import { $, $$, BASE, ASAL, MODE, KONFIG, esc, ikon, roti, denganMemuat, pesanGalat, tanggal, tanggalPendek, tanggalJam, waktuLalu, inisial } from './inti.js';
-import { L, pantauSesi, bolehUbahPengumuman, bolehUbahKabar } from './layanan.js';
+import { L, pantauSesi, bolehUbahPengumuman, bolehUbahKabar, SIFAT_SURAT, STATUS_SURAT } from './layanan.js';
 import { PROVINSI, KATEGORI_ADUAN, BIDANG, STATUS_LAPORAN, STATUS_ANGGOTA, namaKategori, namaBidang, namaBantuan } from './rujukan.js';
 import { pilStatus, langkahStatus, rincianLaporan, liniTanggapan, lampiranHtml, bukaDataUrl, waIntl } from './laporan-tampil.js';
 import { KATEGORI_KABAR, buatSlug, deltaKeTeks } from './isi.js';
@@ -96,6 +96,7 @@ async function rute() {
     else if (bagian === 'kabar' && a === 'edit') await vEditor(b);
     else if (bagian === 'kabar') await vKabar();
     else if (bagian === 'pengumuman') await vPengumuman();
+    else if (bagian === 'surat') await vSurat(a);
     else if (bagian === 'aduan' || bagian === 'aspirasi') await vLaporan(bagian);
     else if (bagian === 'laporan') await vDetailLaporan(a);
     else if (bagian === 'anggota') await vAnggota(a);
@@ -307,6 +308,128 @@ function pratinjauBaliho({ judul, teks, label, tombol, tautan }, gambar) {
       ${tautan ? `<span class="baliho-ajak">${esc(tombol || 'Selengkapnya')}${ikon('arrow-right')}</span>` : ''}
     </div></div>
   </div>`;
+}
+
+// ======================================================================
+// surat: buku agenda surat masuk & keluar
+// ======================================================================
+const hariIni = () => new Date().toISOString().slice(0, 10);
+const keTanggalMs = (s) => (s ? new Date(`${s}T12:00:00+08:00`).getTime() : null);
+const dariMs = (ms) => (ms ? new Date(ms + 8 * 3600e3).toISOString().slice(0, 10) : '');
+// Nomor agenda: urut per jenis per tahun menurut tanggal terima/kirim (masuk: M-001/2026, keluar: K-001/2026).
+function beriAgenda(daftar) {
+  const urut = [...daftar].sort((a, b) => ((a.diterima || a.tanggal) - (b.diterima || b.tanggal)) || ((a.dibuat || 0) - (b.dibuat || 0)));
+  const hit = {};
+  for (const x of urut) {
+    const th = new Date(x.diterima || x.tanggal).getFullYear();
+    const k = `${x.jenis}-${th}`;
+    hit[k] = (hit[k] || 0) + 1;
+    x.agenda = `${x.jenis === 'keluar' ? 'K' : 'M'}-${String(hit[k]).padStart(3, '0')}/${th}`;
+  }
+  return daftar;
+}
+async function vSurat(saringJenis) {
+  setJudul('Surat masuk & keluar');
+  aksi.innerHTML = `<button class="tombol tombol-utama kecil" type="button" data-surat-baru="masuk">${ikon('inbox')}Catat surat masuk</button>
+    <button class="tombol tombol-garis kecil" type="button" data-surat-baru="keluar">${ikon('send')}Catat surat keluar</button>
+    <button class="tombol tombol-garis kecil" type="button" data-surat-unduh>${ikon('download')}Unduh Excel</button>`;
+  const semua = beriAgenda(await L.semuaSurat());
+  const jenis = saringJenis === 'masuk' || saringJenis === 'keluar' ? saringJenis : '';
+  const nMasuk = semua.filter((x) => x.jenis === 'masuk').length;
+  const nKeluar = semua.length - nMasuk;
+  isi.innerHTML = `
+    <p class="petunjuk adm-catatan" style="margin:0 0 16px">${ikon('info')}<span>Buku agenda surat organisasi. Setiap surat yang diterima atau dikirim DPD dicatat di sini, lengkap dengan tindak lanjutnya. Berkas aslinya simpan di Google Drive organisasi, lalu tempel tautannya.</span></p>
+    <div class="chip-deret" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+      <a class="chip" href="#surat" aria-current="${!jenis}">Semua (${semua.length})</a>
+      <a class="chip" href="#surat/masuk" aria-current="${jenis === 'masuk'}">Masuk (${nMasuk})</a>
+      <a class="chip" href="#surat/keluar" aria-current="${jenis === 'keluar'}">Keluar (${nKeluar})</a>
+    </div>
+    <form class="adm-saring" data-saring-surat><label class="cari"><span class="sr-only">Cari</span>${ikon('search')}<input type="search" name="cari" placeholder="Cari nomor, perihal, pengirim/tujuan"></label></form>
+    <div data-tabel-surat></div>`;
+  const gambar = () => {
+    const q = $('[data-saring-surat]').cari.value.trim().toLowerCase();
+    const hasil = semua
+      .filter((x) => !jenis || x.jenis === jenis)
+      .filter((x) => !q || `${x.agenda} ${x.nomor} ${x.perihal} ${x.pihak}`.toLowerCase().includes(q))
+      .sort((a, b) => (b.diterima || b.tanggal) - (a.diterima || a.tanggal));
+    $('[data-tabel-surat]').innerHTML = hasil.length
+      ? `<div class="tabel-wadah"><table class="tabel adm-tabel adm-tabel-klik">
+        <thead><tr><th>Agenda</th><th>Tanggal</th><th>Nomor &amp; perihal</th><th>Dari / kepada</th><th>Sifat</th><th>Status</th></tr></thead>
+        <tbody>${hasil.map((x) => `<tr data-surat-id="${esc(x.id)}" tabindex="0">
+          <td class="kode">${esc(x.agenda)}</td>
+          <td>${esc(tanggalPendek(x.tanggal))}${x.jenis === 'masuk' && x.diterima ? `<small>diterima ${esc(tanggalPendek(x.diterima))}</small>` : ''}</td>
+          <td><span class="adm-tautan-judul">${esc(x.perihal)}</span><small>${esc(x.nomor || 'tanpa nomor')}${x.tautan ? ' · ada berkas' : ''}</small></td>
+          <td>${esc(x.pihak || '-')}</td>
+          <td>${esc(x.sifat)}</td>
+          <td><span class="status" data-status="${x.status === 'selesai' ? 'selesai' : x.status === 'diproses' ? 'diproses' : 'baru'}">${esc(STATUS_SURAT[x.status] || 'Baru')}</span></td>
+        </tr>`).join('')}</tbody></table></div>`
+      : `<div class="kosong"><h3>${semua.length ? 'Tidak ada surat yang cocok' : 'Belum ada surat tercatat'}</h3><p>Catat surat masuk atau keluar dengan tombol di kanan atas.</p></div>`;
+  };
+  gambar();
+  $('[data-saring-surat]').addEventListener('input', gambar);
+  $('[data-saring-surat]').addEventListener('submit', (e) => e.preventDefault());
+  $('[data-tabel-surat]').addEventListener('click', (e) => {
+    const tr = e.target.closest('[data-surat-id]');
+    if (tr) formSurat(semua.find((x) => x.id === tr.dataset.suratId), saringJenis);
+  });
+  $('[data-tabel-surat]').addEventListener('keydown', (e) => {
+    const tr = e.target.closest('[data-surat-id]');
+    if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); formSurat(semua.find((x) => x.id === tr.dataset.suratId), saringJenis); }
+  });
+  $$('[data-surat-baru]').forEach((b) => b.addEventListener('click', () => formSurat({ jenis: b.dataset.suratBaru }, saringJenis)));
+  $('[data-surat-unduh]').addEventListener('click', () => {
+    const baris = [...semua].sort((a, b) => a.agenda.localeCompare(b.agenda)).map((x) => [x.agenda, x.jenis === 'keluar' ? 'Keluar' : 'Masuk', dariMs(x.tanggal), x.jenis === 'masuk' ? dariMs(x.diterima) : '', x.nomor, x.perihal, x.pihak, x.sifat, x.lampiran, STATUS_SURAT[x.status] || 'Baru', x.ringkasan, x.tindakLanjut, x.tautan]);
+    unduhBlob(buatXlsx([{ nama: 'Agenda surat', kolom: ['Agenda', 'Jenis', 'Tanggal surat', 'Tanggal diterima', 'Nomor surat', 'Perihal', 'Dari / kepada', 'Sifat', 'Lampiran', 'Status', 'Ringkasan', 'Tindak lanjut', 'Tautan berkas'].map((judul) => ({ judul, lebar: 22 })), baris }]), `agenda-surat-persadha-ntb-${hariIni()}.xlsx`);
+  });
+}
+function formSurat(lama, saringJenis) {
+  const x = { jenis: 'masuk', sifat: 'Biasa', status: 'baru', ...lama };
+  const masuk = x.jenis === 'masuk';
+  const m = bukaModal(lama?.id ? `Sunting surat ${masuk ? 'masuk' : 'keluar'} ${lama.agenda || ''}` : `Catat surat ${masuk ? 'masuk' : 'keluar'}`, `
+    <form class="formulir" data-surat-form novalidate style="gap:14px">
+      <div class="baris-medan">
+        <div class="medan"><label for="s-nomor">Nomor surat</label><input id="s-nomor" name="nomor" maxlength="120" value="${esc(x.nomor || '')}" placeholder="${masuk ? 'B-1553/Kw.19.6/BA.01/12/2026' : '001/DPD-PN/NTB/XII/2026'}"></div>
+        <div class="medan"><label for="s-tanggal">Tanggal surat <span class="wajib">*</span></label><input id="s-tanggal" name="tanggal" type="date" required value="${esc(dariMs(x.tanggal) || hariIni())}"></div>
+      </div>
+      <div class="medan"><label for="s-perihal">Perihal <span class="wajib">*</span></label><input id="s-perihal" name="perihal" maxlength="300" required value="${esc(x.perihal || '')}" placeholder="Contoh: Undangan rapat sinkronisasi data rumah ibadah"></div>
+      <div class="baris-medan">
+        <div class="medan"><label for="s-pihak">${masuk ? 'Pengirim' : 'Tujuan'} <span class="wajib">*</span></label><input id="s-pihak" name="pihak" maxlength="200" required value="${esc(x.pihak || '')}" placeholder="${masuk ? 'Kanwil Kemenag Prov. NTB' : 'Kabid Bimas Hindu Kanwil Kemenag NTB'}"></div>
+        ${masuk ? `<div class="medan"><label for="s-diterima">Tanggal diterima</label><input id="s-diterima" name="diterima" type="date" value="${esc(dariMs(x.diterima) || '')}"></div>` : ''}
+      </div>
+      <div class="baris-medan">
+        <div class="medan"><label for="s-sifat">Sifat</label><select id="s-sifat" name="sifat">${SIFAT_SURAT.map((v) => `<option ${v === x.sifat ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="medan"><label for="s-lampiran">Lampiran</label><input id="s-lampiran" name="lampiran" maxlength="60" value="${esc(x.lampiran || '')}" placeholder="1 (satu) lembar"></div>
+        <div class="medan"><label for="s-status">Status</label><select id="s-status" name="status">${Object.entries(STATUS_SURAT).map(([k, v]) => `<option value="${k}" ${k === x.status ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      </div>
+      <div class="medan"><label for="s-ringkasan">Ringkasan isi</label><textarea id="s-ringkasan" name="ringkasan" rows="3" maxlength="2000" placeholder="Pokok isi surat: acara, waktu, tempat, permintaan.">${esc(x.ringkasan || '')}</textarea></div>
+      <div class="medan"><label for="s-tindak">Tindak lanjut / disposisi</label><textarea id="s-tindak" name="tindakLanjut" rows="2" maxlength="1000" placeholder="Contoh: Diwakili Sekretaris; siapkan data kelembagaan.">${esc(x.tindakLanjut || '')}</textarea></div>
+      <div class="medan"><label for="s-tautan">Tautan berkas</label><input id="s-tautan" name="tautan" maxlength="500" value="${esc(x.tautan || '')}" placeholder="https://drive.google.com/…"><p class="petunjuk">Simpan PDF surat di Google Drive organisasi, lalu tempel tautannya di sini.</p></div>
+    </form>`,
+  `${lama?.id && saya.utama ? `<button class="tombol tombol-garis" type="button" data-surat-hapus style="margin-right:auto">${ikon('trash-2')}Hapus</button>` : ''}${x.tautan ? `<a class="tombol tombol-garis" href="${esc(x.tautan)}" target="_blank" rel="noopener">${ikon('external-link')}Buka berkas</a>` : ''}<button class="tombol tombol-garis" type="button" data-surat-batal>Batal</button><button class="tombol tombol-utama" type="button" data-surat-simpan>${ikon('check')}Simpan</button>`, 720);
+  const f = $('[data-surat-form]', m);
+  $('[data-surat-batal]', m).addEventListener('click', () => m.close());
+  $('[data-surat-hapus]', m)?.addEventListener('click', async (e) => {
+    if (!confirm(`Hapus surat "${x.perihal}" dari buku agenda? Tindakan ini tidak bisa dibatalkan.`)) return;
+    await denganMemuat(e.currentTarget, async () => {
+      try { await L.hapusSurat(x.id); m.close(); roti('Surat dihapus dari agenda.', 'berhasil'); vSurat(saringJenis); } catch (err) { roti(pesanGalat(err), 'galat'); }
+    });
+  });
+  $('[data-surat-simpan]', m).addEventListener('click', (e) => denganMemuat(e.currentTarget, async () => {
+    const wajib = [['perihal', 'Isi perihal surat.'], ['pihak', masuk ? 'Isi pengirim surat.' : 'Isi tujuan surat.'], ['tanggal', 'Isi tanggal surat.']];
+    for (const [n, pesan] of wajib) if (!f[n].value.trim()) { f[n].setAttribute('aria-invalid', 'true'); f[n].focus(); roti(pesan, 'galat'); return; }
+    const tautan = f.tautan.value.trim();
+    if (tautan && !/^https:\/\//i.test(tautan)) { f.tautan.setAttribute('aria-invalid', 'true'); f.tautan.focus(); roti('Tautan berkas harus diawali https://', 'galat'); return; }
+    try {
+      await L.simpanSurat({
+        ...x, nomor: f.nomor.value, perihal: f.perihal.value, pihak: f.pihak.value, sifat: f.sifat.value, lampiran: f.lampiran.value,
+        status: f.status.value, ringkasan: f.ringkasan.value, tindakLanjut: f.tindakLanjut.value, tautan,
+        tanggal: keTanggalMs(f.tanggal.value), diterima: masuk ? keTanggalMs(f.diterima.value) : null,
+      });
+      m.close();
+      roti('Surat tersimpan di buku agenda.', 'berhasil');
+      vSurat(saringJenis);
+    } catch (err) { roti(pesanGalat(err), 'galat'); }
+  }));
 }
 
 async function vPengumuman() {
