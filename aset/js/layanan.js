@@ -368,16 +368,18 @@ const fbMesin = {
     return 'akun';
   },
   // Statistik kunjungan (dicatat inti.js lewat REST): 60 hari terakhir + 10 halaman paling sering dilihat.
-  async statistikKunjungan() {
+  // { lengkap: true } untuk menu Trafik: semua hari dan semua halaman.
+  async statistikKunjungan({ lengkap = false } = {}) {
     wajibAdmin();
     const { F, db } = await fb();
     const [h, p] = await Promise.all([
       F.getDocs(F.collection(db, 'kunjungan')),
-      F.getDocs(F.query(F.collection(db, 'halamanDilihat'), F.orderBy('tayang', 'desc'), F.limit(10))),
+      F.getDocs(lengkap ? F.collection(db, 'halamanDilihat') : F.query(F.collection(db, 'halamanDilihat'), F.orderBy('tayang', 'desc'), F.limit(10))),
     ]);
     // Disortir di peramban: urut documentId menurun butuh indeks khusus yang belum dibuat.
-    const harian = h.docs.map((d) => ({ hari: d.id, ...d.data() })).sort((a, b) => b.hari.localeCompare(a.hari)).slice(0, 60);
-    return { harian, halaman: p.docs.map((d) => d.data()) };
+    const harian = h.docs.map((d) => ({ hari: d.id, ...d.data() })).sort((a, b) => b.hari.localeCompare(a.hari));
+    const halaman = p.docs.map((d) => d.data()).sort((a, b) => (b.tayang || 0) - (a.tayang || 0));
+    return { harian: lengkap ? harian : harian.slice(0, 60), halaman };
   },
   async daftarUndangan() {
     wajibAdmin();

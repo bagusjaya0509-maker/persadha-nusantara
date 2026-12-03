@@ -97,6 +97,7 @@ async function rute() {
     else if (bagian === 'kabar') await vKabar();
     else if (bagian === 'pengumuman') await vPengumuman();
     else if (bagian === 'surat') await vSurat(a);
+    else if (bagian === 'trafik') await vTrafik(a);
     else if (bagian === 'aduan' || bagian === 'aspirasi') await vLaporan(bagian);
     else if (bagian === 'laporan') await vDetailLaporan(a);
     else if (bagian === 'anggota') await vAnggota(a);
@@ -198,12 +199,7 @@ async function vRingkasan() {
     const k = hariKe(13 - i);
     return { label: new Date(`${k}T12:00:00+08:00`).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }), nilai: petaHari.get(k)?.pengunjung || 0 };
   });
-  const namaHalaman = (path) => {
-    if (path === '/' || !path) return 'Beranda';
-    const k = kabar.find((x) => path.includes(`/kabar/${x.slug}/`));
-    if (k) return k.judul;
-    return path.replace(/^\/|\/$/g, '').replace(/[-/]/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
-  };
+  const namaHalaman = (path) => namaHalamanSitus(path, kabar);
   const aduan = lap.filter((l) => l.jenis === 'aduan');
   const aspirasi = lap.filter((l) => l.jenis === 'aspirasi');
   const terbuka = (l) => !['selesai', 'ditutup'].includes(l.status);
@@ -220,7 +216,7 @@ async function vRingkasan() {
     <div class="adm-ubin">${ubin.map((u) => `<a class="ubin ${u.tanda && u.n ? 'ubin-tanda' : ''}" href="${u.href}"><span class="ubin-angka">${u.n}</span><span class="ubin-judul">${u.t}</span><span class="ubin-ket">${u.k}</span></a>`).join('')}</div>
     ${!kabar.length ? `<div class="pesan" style="margin-top:20px">${ikon('newspaper')}<div><p><b>Kabar di situs belum tersimpan di database panel.</b> ${KABAR_AWAL.length} kabar dan opini yang sekarang tampil di situs masih berupa kabar awal bawaan. Terbitkan sekali agar bisa disunting dan dihitung di panel.</p><p><a href="#kabar">Buka menu Kabar untuk menerbitkannya</a></p></div></div>` : ''}
     <section class="adm-kartu" style="margin-top:20px">
-      <h2>Pengunjung situs</h2>
+      <h2 style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">Pengunjung situs <a class="tombol tombol-garis kecil" href="#trafik">${ikon('chart-column')}Lihat trafik lengkap</a></h2>
       <div class="adm-ubin" style="margin:12px 0 18px">
         ${[
           { n: jumlah(1, 'pengunjung'), t: 'Hari ini', k: `${jumlah(1, 'tayang').toLocaleString('id-ID')} halaman dilihat` },
@@ -252,6 +248,126 @@ async function vRingkasan() {
         ${grafikBatang(hitungMenurut(aduan, (l) => l.lokasi?.provinsi).slice(0, 10))}
       </section>
     </div>`;
+}
+
+// ======================================================================
+// TRAFIK SITUS (statistik kunjungan lengkap)
+// ======================================================================
+const BAGIAN_SITUS = [
+  ['Beranda', /^\/(index\.html)?$/], ['Kabar', /^\/kabar\//], ['Tentang', /^\/tentang\//], ['Program', /^\/program\//],
+  ['Layanan', /^\/(layanan|aduan|aspirasi|anggota)\//], ['Kontak', /^\/kontak\//], ['Akun & masuk', /^\/(akun|masuk)\//], ['Privasi', /^\/privasi\//],
+];
+const ROBOT = 'Alamat tak dikenal';
+const relatifSitus = (path) => { const p = String(path || '/'); return p.startsWith(BASE) ? '/' + p.slice(BASE.length) : p; };
+const bagianSitus = (path) => (BAGIAN_SITUS.find(([, re]) => re.test(relatifSitus(path))) || [ROBOT])[0];
+function namaHalamanSitus(path, kabar) {
+  const rel = relatifSitus(path);
+  if (rel === '/' || rel === '/index.html') return 'Beranda';
+  const k = kabar.find((x) => rel.includes(`/kabar/${x.slug}/`));
+  if (k) return k.judul;
+  if (rel === '/kabar/') return 'Daftar kabar';
+  return rel.replace(/^\/|\/$/g, '').replace(/[-/]/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+}
+const tglWita = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(d);
+const labelHari = (k, opsi) => new Date(`${k}T12:00:00+08:00`).toLocaleDateString('id-ID', opsi);
+
+async function vTrafik(rentang) {
+  const pilihan = { 7: '7 hari', 30: '30 hari', semua: 'Sejak dicatat' };
+  const r = pilihan[rentang] ? rentang : '30';
+  setJudul('Trafik situs');
+  aksi.innerHTML = `<button class="tombol tombol-garis kecil" type="button" data-segarkan>${ikon('refresh-cw')}Muat ulang</button>
+    <button class="tombol tombol-garis kecil" type="button" data-trafik-unduh>${ikon('download')}Unduh Excel</button>`;
+  $('[data-segarkan]').addEventListener('click', () => vTrafik(r));
+  const [stat, kabar] = await Promise.all([L.statistikKunjungan({ lengkap: true }), L.semuaKabarAdmin().catch(() => [])]);
+  const peta = new Map(stat.harian.map((h) => [h.hari, h]));
+  const hariIniW = tglWita(new Date());
+  const pertama = stat.harian.length ? stat.harian[stat.harian.length - 1].hari : hariIniW;
+  // daftar hari berurutan (lama -> baru), hari tanpa kunjungan diisi 0
+  const deretHari = (dari, sampai) => {
+    const out = []; let t = new Date(`${dari}T12:00:00+08:00`).getTime();
+    const akhir = new Date(`${sampai}T12:00:00+08:00`).getTime();
+    for (; t <= akhir; t += 86400000) { const k = tglWita(new Date(t)); out.push({ hari: k, tayang: peta.get(k)?.tayang || 0, pengunjung: peta.get(k)?.pengunjung || 0 }); }
+    return out;
+  };
+  const mundur = (k, n) => tglWita(new Date(new Date(`${k}T12:00:00+08:00`).getTime() - n * 86400000));
+  const n = r === 'semua' ? null : Number(r);
+  const dari = n ? mundur(hariIniW, n - 1) : pertama;
+  const hari = deretHari(dari < pertama && !n ? pertama : dari, hariIniW);
+  const jml = (d, f) => d.reduce((a, b) => a + b[f], 0);
+  const totP = jml(hari, 'pengunjung'), totT = jml(hari, 'tayang');
+  const sebelum = n ? deretHari(mundur(dari, n), mundur(dari, 1)) : [];
+  const banding = (kini, lalu) => {
+    if (!n) return '';
+    if (!lalu) return kini ? 'periode sebelumnya belum tercatat' : '';
+    const p = Math.round(((kini - lalu) / lalu) * 100);
+    return `${p >= 0 ? 'naik' : 'turun'} ${Math.abs(p)}% dari ${n} hari sebelumnya`;
+  };
+  const teramai = hari.reduce((a, b) => (b.pengunjung > a.pengunjung ? b : a), hari[0] || { pengunjung: 0 });
+  const ubin = [
+    { n: totP, t: 'Pengunjung', k: banding(totP, jml(sebelum, 'pengunjung')) || 'jumlah pengunjung per hari' },
+    { n: totT, t: 'Halaman dilihat', k: banding(totT, jml(sebelum, 'tayang')) || 'semua tayangan halaman' },
+    { n: hari.length ? (totP / hari.length).toLocaleString('id-ID', { maximumFractionDigits: 1 }) : 0, t: 'Rata-rata per hari', k: `pengunjung, dari ${hari.length} hari` },
+    { n: teramai.pengunjung, t: 'Hari teramai', k: teramai.pengunjung ? `${labelHari(teramai.hari, { weekday: 'long', day: 'numeric', month: 'long' })} · ${teramai.tayang} dilihat` : 'belum ada kunjungan' },
+  ];
+  const maks = Math.max(1, ...hari.map((h) => h.tayang));
+  const tiap = Math.ceil(hari.length / 15);
+  const grafik = `<div class="trafik-grafik" style="--n:${hari.length}" role="img" aria-label="Grafik pengunjung dan halaman dilihat per hari">${hari.map((h, i) => `
+    <div class="tg-kolom" title="${esc(labelHari(h.hari, { weekday: 'long', day: 'numeric', month: 'long' }))}: ${h.pengunjung} pengunjung, ${h.tayang} halaman dilihat">
+      <div class="tg-batang"><i class="tg-t" style="height:${(h.tayang / maks) * 100}%"></i><i class="tg-p" style="height:${(h.pengunjung / maks) * 100}%"></i></div>
+      <span class="tg-label">${(hari.length - 1 - i) % tiap === 0 ? esc(labelHari(h.hari, { day: 'numeric', month: 'short' })) : ''}</span>
+    </div>`).join('')}</div>
+    <p class="tg-legenda"><i class="tg-t"></i>Halaman dilihat <i class="tg-p"></i>Pengunjung</p>`;
+  const perBagian = new Map();
+  for (const h of stat.halaman) { const b = bagianSitus(h.path); perBagian.set(b, (perBagian.get(b) || 0) + (h.tayang || 0)); }
+  const dataBagian = [...perBagian.entries()].map(([label, nilai]) => ({ label, nilai })).sort((a, b) => (a.label === ROBOT) - (b.label === ROBOT) || b.nilai - a.nilai);
+  const halamanSah = stat.halaman.filter((h) => bagianSitus(h.path) !== ROBOT);
+  const nRobot = perBagian.get(ROBOT) || 0;
+  const totHalaman = jml(stat.halaman.map((h) => ({ t: h.tayang || 0 })), 't');
+  isi.innerHTML = `
+    <div class="chip-deret" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+      ${Object.entries(pilihan).map(([k, t]) => `<a class="chip" href="#trafik/${k}" aria-current="${k === r}">${t}</a>`).join('')}
+    </div>
+    <div class="adm-ubin">${ubin.map((u) => `<div class="ubin"><span class="ubin-angka">${typeof u.n === 'number' ? u.n.toLocaleString('id-ID') : u.n}</span><span class="ubin-judul">${u.t}</span><span class="ubin-ket">${esc(u.k)}</span></div>`).join('')}</div>
+    <section class="adm-kartu" style="margin-top:20px">
+      <h2>Kunjungan per hari</h2>
+      <p class="petunjuk" style="color:var(--tinta-2);margin:4px 0 14px">${esc(labelHari(hari[0]?.hari || hariIniW, { day: 'numeric', month: 'long', year: 'numeric' }))} – ${esc(labelHari(hariIniW, { day: 'numeric', month: 'long', year: 'numeric' }))}. Hari dihitung dalam WITA.</p>
+      ${totT ? grafik : '<p class="petunjuk" style="color:var(--tinta-2)">Belum ada kunjungan pada rentang ini.</p>'}
+    </section>
+    <div class="adm-kisi-2">
+      <section class="adm-kartu">
+        <h2>Bagian situs yang dibuka</h2>
+        <p class="petunjuk" style="color:var(--tinta-2);margin:4px 0 14px">Jumlah halaman dilihat sejak ${esc(labelHari(pertama, { day: 'numeric', month: 'long', year: 'numeric' }))} (${totHalaman.toLocaleString('id-ID')} kali).</p>
+        ${grafikBatang(dataBagian, { kosong: 'Belum ada data halaman.' })}
+        ${nRobot ? `<p class="petunjuk" style="color:var(--tinta-2);margin-top:12px">${ikon('info')} “${ROBOT}” adalah akses ke alamat yang tidak ada di situs, biasanya robot pemindai. Angka ini tidak ikut di daftar halaman.</p>` : ''}
+      </section>
+      <section class="adm-kartu">
+        <h2>Pencarian Google</h2>
+        <p class="petunjuk" style="color:var(--tinta-2);margin:4px 0 12px">Klik, tampilan di hasil pencarian, dan halaman yang sudah terindeks dicatat Google Search Console, di luar panel ini. Buka dengan akun Google pengelola situs.</p>
+        <a class="tombol tombol-garis kecil" href="https://search.google.com/search-console" target="_blank" rel="noopener">${ikon('external-link')}Buka Search Console</a>
+      </section>
+    </div>
+    <div class="adm-kisi-2">
+      <section class="adm-kartu">
+        <h2>Halaman paling sering dilihat</h2>
+        ${halamanSah.length ? `<div class="tabel-wadah"><table class="tabel adm-tabel"><thead><tr><th>Halaman</th><th>Bagian</th><th class="angka">Dilihat</th></tr></thead><tbody>
+          ${halamanSah.slice(0, 25).map((h) => `<tr><td><a class="adm-tautan-judul" href="${esc(h.path)}" target="_blank" rel="noopener">${esc(namaHalamanSitus(h.path, kabar))}</a><small class="kode">${esc(relatifSitus(h.path))}</small></td><td>${esc(bagianSitus(h.path))}</td><td class="angka">${(h.tayang || 0).toLocaleString('id-ID')}</td></tr>`).join('')}
+        </tbody></table></div>${halamanSah.length > 25 ? `<p class="petunjuk" style="color:var(--tinta-2);margin-top:10px">${halamanSah.length - 25} halaman lain ada di berkas Excel.</p>` : ''}` : '<p class="petunjuk" style="color:var(--tinta-2)">Belum ada data halaman.</p>'}
+      </section>
+      <section class="adm-kartu">
+        <h2>Rincian per hari</h2>
+        <div class="tabel-wadah trafik-harian"><table class="tabel adm-tabel"><thead><tr><th>Tanggal</th><th class="angka">Pengunjung</th><th class="angka">Halaman dilihat</th></tr></thead><tbody>
+          ${[...hari].reverse().map((h) => `<tr><td>${esc(labelHari(h.hari, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}</td><td class="angka">${h.pengunjung.toLocaleString('id-ID')}</td><td class="angka">${h.tayang.toLocaleString('id-ID')}</td></tr>`).join('')}
+        </tbody><tfoot><tr><th>Jumlah</th><th class="angka">${totP.toLocaleString('id-ID')}</th><th class="angka">${totT.toLocaleString('id-ID')}</th></tr></tfoot></table></div>
+      </section>
+    </div>
+    <p class="petunjuk adm-catatan">${ikon('info')}<span>Pengunjung dihitung per peramban per hari, tanpa menyimpan data pribadi; satu orang yang datang tiga hari dihitung tiga. Kunjungan pengurus ke panel tidak dihitung. Statistik mulai dicatat 23 November 2026.</span></p>`;
+  $('[data-trafik-unduh]').addEventListener('click', () => {
+    const semuaHari = deretHari(pertama, hariIniW);
+    unduhBlob(buatXlsx([
+      { nama: 'Harian', kolom: [{ judul: 'Tanggal', lebar: 14 }, { judul: 'Hari', lebar: 12 }, { judul: 'Pengunjung', lebar: 14 }, { judul: 'Halaman dilihat', lebar: 16 }], baris: semuaHari.map((h) => [h.hari, labelHari(h.hari, { weekday: 'long' }), h.pengunjung, h.tayang]) },
+      { nama: 'Halaman', kolom: [{ judul: 'Halaman', lebar: 60 }, { judul: 'Alamat', lebar: 50 }, { judul: 'Bagian', lebar: 18 }, { judul: 'Dilihat', lebar: 10 }], baris: stat.halaman.map((h) => [bagianSitus(h.path) === ROBOT ? '(alamat tak dikenal)' : namaHalamanSitus(h.path, kabar), relatifSitus(h.path), bagianSitus(h.path), h.tayang || 0]) },
+    ]), `trafik-situs-persadha-ntb-${hariIniW}.xlsx`);
+  });
 }
 
 // ======================================================================

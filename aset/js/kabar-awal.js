@@ -87,7 +87,7 @@ export const KABAR_AWAL = [
       li('Ketua: I Putu Alit Arsana, S.H., M.Kn.'),
       li('Wakil Ketua I: Ida Bagus Benny Surya Adi Pramana, M.I.Kom.'),
       li('Wakil Ketua II: Nyoman Loji Sagita'),
-      li('Sekretaris: Bagus Jaye Puspite, S.H.'),
+      li('Sekretaris: Bagus Jayepuspite, S.H.'),
       li('Wakil Sekretaris: Wayan Widyatmaja, S.Pd., M.Pd.'),
       li('Bendahara: Komang Agus Alit Putra, S.M.'),
       li('Wakil Bendahara: I Gede Pasek Artana, S.H.'),

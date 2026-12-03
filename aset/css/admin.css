@@ -61,6 +61,21 @@ a.ubin:hover { border-color: var(--tinta-2); color: var(--tinta); }
 .gb-batang { display: block; height: 100%; background: var(--bata); border-radius: 0 4px 4px 0; }
 .grafik-batang li:hover .gb-batang { background: var(--bata-tua); }
 .gb-nilai { text-align: right; font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; }
+/* trafik: grafik kolom dua seri */
+.trafik-grafik { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: end; height: 220px; padding-bottom: 22px; border-bottom: 1px solid var(--garis-2); position: relative; }
+.tg-kolom { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.tg-batang { flex: 1; display: flex; align-items: flex-end; gap: 1px; }
+.tg-batang i { flex: 1; display: block; min-height: 1px; border-radius: 3px 3px 0 0; }
+.tg-t { background: var(--bata); }
+.tg-p { background: var(--prada); }
+.tg-kolom:hover .tg-t { background: var(--bata-tua); }
+.tg-label { position: absolute; left: 50%; bottom: -20px; transform: translateX(-50%); font-size: 0.7rem; color: var(--tinta-2); white-space: nowrap; }
+.tg-legenda { display: flex; gap: 6px; align-items: center; font-size: 0.8rem; color: var(--tinta-2); margin: 28px 0 0; flex-wrap: wrap; }
+.tg-legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.tg-legenda i:not(:first-child) { margin-left: 10px; }
+.trafik-harian { max-height: 420px; overflow: auto; }
+.adm-tabel .angka { text-align: right; font-variant-numeric: tabular-nums; }
+.adm-tabel tfoot th { border-top: 2px solid var(--garis-2); }
 
 .adm-saring { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 .adm-saring select, .adm-saring input[type=date] { padding: 9px 12px; border: 1.5px solid var(--garis-2); border-radius: 8px; background: #fff; font-size: 0.9rem; max-width: 230px; }
