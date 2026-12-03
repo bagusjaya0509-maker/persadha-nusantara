@@ -226,7 +226,7 @@ async function vRingkasan() {
       </div>
       <div class="adm-kisi-2" style="margin-top:0">
         <div><h3 class="sub-judul" style="margin-top:0">Pengunjung 14 hari terakhir</h3>${grafikBatang(grafikHarian, { kosong: 'Statistik mulai dicatat sejak 23 November 2026. Angka akan muncul setelah ada kunjungan.', nol: true })}</div>
-        <div><h3 class="sub-judul" style="margin-top:0">Halaman paling sering dilihat</h3>${grafikBatang(stat.halaman.map((h) => ({ label: namaHalaman(h.path), nilai: h.tayang || 0 })), { kosong: 'Belum ada data halaman.' })}</div>
+        <div><h3 class="sub-judul" style="margin-top:0">Halaman paling sering dilihat</h3>${grafikBatang(stat.halaman.filter((h) => bagianSitus(h.path) !== ROBOT).map((h) => ({ label: namaHalaman(h.path), nilai: h.tayang || 0 })), { kosong: 'Belum ada data halaman.' })}</div>
       </div>
       <p class="petunjuk" style="color:var(--tinta-2);margin-top:12px">Pengunjung dihitung per peramban per hari, tanpa menyimpan data pribadi. Kunjungan pengurus ke panel tidak dihitung.</p>
     </section>
@@ -292,7 +292,7 @@ async function vTrafik(rentang) {
   const mundur = (k, n) => tglWita(new Date(new Date(`${k}T12:00:00+08:00`).getTime() - n * 86400000));
   const n = r === 'semua' ? null : Number(r);
   const dari = n ? mundur(hariIniW, n - 1) : pertama;
-  const hari = deretHari(dari < pertama && !n ? pertama : dari, hariIniW);
+  const hari = deretHari(dari < pertama ? pertama : dari, hariIniW); // pencatatan mulai hari pertama yang tercatat
   const jml = (d, f) => d.reduce((a, b) => a + b[f], 0);
   const totP = jml(hari, 'pengunjung'), totT = jml(hari, 'tayang');
   const sebelum = n ? deretHari(mundur(dari, n), mundur(dari, 1)) : [];
@@ -306,7 +306,7 @@ async function vTrafik(rentang) {
   const ubin = [
     { n: totP, t: 'Pengunjung', k: banding(totP, jml(sebelum, 'pengunjung')) || 'jumlah pengunjung per hari' },
     { n: totT, t: 'Halaman dilihat', k: banding(totT, jml(sebelum, 'tayang')) || 'semua tayangan halaman' },
-    { n: hari.length ? (totP / hari.length).toLocaleString('id-ID', { maximumFractionDigits: 1 }) : 0, t: 'Rata-rata per hari', k: `pengunjung, dari ${hari.length} hari` },
+    { n: hari.length ? (totP / hari.length).toLocaleString('id-ID', { maximumFractionDigits: 1 }) : 0, t: 'Rata-rata per hari', k: `pengunjung per hari, dari ${hari.length} hari tercatat` },
     { n: teramai.pengunjung, t: 'Hari teramai', k: teramai.pengunjung ? `${labelHari(teramai.hari, { weekday: 'long', day: 'numeric', month: 'long' })} · ${teramai.tayang} dilihat` : 'belum ada kunjungan' },
   ];
   const maks = Math.max(1, ...hari.map((h) => h.tayang));
@@ -356,7 +356,7 @@ async function vTrafik(rentang) {
       <section class="adm-kartu">
         <h2>Rincian per hari</h2>
         <div class="tabel-wadah trafik-harian"><table class="tabel adm-tabel"><thead><tr><th>Tanggal</th><th class="angka">Pengunjung</th><th class="angka">Halaman dilihat</th></tr></thead><tbody>
-          ${[...hari].reverse().map((h) => `<tr><td>${esc(labelHari(h.hari, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}</td><td class="angka">${h.pengunjung.toLocaleString('id-ID')}</td><td class="angka">${h.tayang.toLocaleString('id-ID')}</td></tr>`).join('')}
+          ${[...hari].reverse().map((h) => `<tr><td style="white-space:nowrap">${esc(labelHari(h.hari, { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td class="angka">${h.pengunjung.toLocaleString('id-ID')}</td><td class="angka">${h.tayang.toLocaleString('id-ID')}</td></tr>`).join('')}
         </tbody><tfoot><tr><th>Jumlah</th><th class="angka">${totP.toLocaleString('id-ID')}</th><th class="angka">${totT.toLocaleString('id-ID')}</th></tr></tfoot></table></div>
       </section>
     </div>
