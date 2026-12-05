@@ -10,10 +10,12 @@
   "kontak": {
     "alamat": "",
     "alamatPendek": "",
-    "telepon": "",
-    "whatsapp": "",
-    "email": "",
-    "peta": ""
+    "telepon": "0859-4772-0369",
+    "whatsapp": "6285947720369",
+    "email": "persadhantb@gmail.com",
+    "peta": "",
+    "ketua": { "nama": "I Putu Alit Arsana, S.H., M.Kn.", "telepon": "0878-6563-8488", "whatsapp": "6287865638488" },
+    "sekretaris": "Bagus Jayepuspite, S.H."
   },
   "sosial": {
     "instagram": "https://www.instagram.com/persadhantb/",

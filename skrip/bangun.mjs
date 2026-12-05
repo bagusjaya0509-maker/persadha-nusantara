@@ -132,7 +132,8 @@ const induk = konfig.induk || {};
 const kontakHalaman = kontakAda
   ? `<div class="kontak-daftar">
         ${kt.alamat ? `<div class="kartu kontak-butir">${ikonH('map-pin')}<div><h2>Alamat sekretariat</h2><address>${esc(kt.alamat)}</address>${kt.peta ? `<a class="tombol-teks" href="${esc(kt.peta)}" target="_blank" rel="noopener">Buka di Google Maps ${ikonH('external-link')}</a>` : ''}</div></div>` : ''}
-        ${kt.whatsapp ? `<div class="kartu kontak-butir">${ikonH('whatsapp')}<div><h2>WhatsApp dan telepon</h2><p class="kode" style="font-size:1.1rem">${esc(kt.telepon || kt.whatsapp)}</p><a class="tombol tombol-utama kecil" href="https://wa.me/${esc(kt.whatsapp)}" target="_blank" rel="noopener">Kirim pesan WhatsApp</a></div></div>` : ''}
+        ${kt.whatsapp ? `<div class="kartu kontak-butir">${ikonH('whatsapp')}<div><h2>Sekretariat DPD</h2>${kt.sekretaris ? `<p style="color:var(--tinta-2);margin-bottom:4px">${esc(kt.sekretaris)}, Sekretaris</p>` : ''}<p class="kode" style="font-size:1.1rem">${esc(kt.telepon || kt.whatsapp)}</p><a class="tombol tombol-utama kecil" href="https://wa.me/${esc(kt.whatsapp)}" target="_blank" rel="noopener">Kirim pesan WhatsApp</a></div></div>` : ''}
+        ${kt.ketua?.whatsapp ? `<div class="kartu kontak-butir">${ikonH('phone')}<div><h2>Ketua DPD</h2><p style="color:var(--tinta-2);margin-bottom:4px">${esc(kt.ketua.nama || '')}</p><p class="kode" style="font-size:1.1rem">${esc(kt.ketua.telepon || kt.ketua.whatsapp)}</p><a class="tombol tombol-garis kecil" href="https://wa.me/${esc(kt.ketua.whatsapp)}" target="_blank" rel="noopener">WhatsApp Ketua</a></div></div>` : ''}
         ${kt.email ? `<div class="kartu kontak-butir">${ikonH('mail')}<div><h2>Email</h2><p><a href="mailto:${esc(kt.email)}">${esc(kt.email)}</a></p></div></div>` : ''}
         ${kartuSosial}
       </div>`
